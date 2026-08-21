@@ -23,6 +23,9 @@ def init_db():
         if "owner_id" not in columns:
             connection.execute("ALTER TABLE userprofiledb ADD COLUMN owner_id INTEGER")
             connection.commit()
+        if "currency" not in columns:
+            connection.execute("ALTER TABLE userprofiledb ADD COLUMN currency TEXT DEFAULT 'USD'")
+            connection.commit()
 
 
 def _hash_password(password: str, salt: Optional[bytes] = None) -> str:
@@ -77,6 +80,7 @@ def save_user_profile(profile: UserProfile, owner_id: Optional[int] = None) -> U
             db_user = UserProfileDB(
                 name=profile.name,
                 owner_id=owner_id,
+                currency=profile.currency,
                 income=profile.income,
                 expenses=profile.expenses,
                 assets=profile.assets,
@@ -97,6 +101,7 @@ def save_user_profile(profile: UserProfile, owner_id: Optional[int] = None) -> U
             db_user.interest_rates = profile.interest_rates
             db_user.expected_returns = profile.expected_returns
             db_user.risk_constraint = profile.risk_constraint
+            db_user.currency = profile.currency
             session.add(db_user)
             session.commit()
         
@@ -141,6 +146,7 @@ def get_user_profile(name: str, owner_id: Optional[int] = None) -> Optional[User
         
         return UserProfile(
             name=db_user.name,
+            currency=db_user.currency or "USD",
             income=db_user.income,
             expenses=db_user.expenses,
             assets=db_user.assets,
@@ -170,7 +176,7 @@ def get_account_profile(profile_id: int, owner_id: int) -> Optional[UserProfile]
             return None
         db_goals = session.exec(select(GoalDB).where(GoalDB.user_id == db_user.id)).all()
         return UserProfile(
-            name=db_user.name, income=db_user.income, expenses=db_user.expenses,
+            name=db_user.name, currency=db_user.currency or "USD", income=db_user.income, expenses=db_user.expenses,
             assets=db_user.assets, liabilities=db_user.liabilities,
             interest_rates=db_user.interest_rates, expected_returns=db_user.expected_returns,
             goals={g.name: Goal(target_amount=g.target_amount, deadline=g.deadline) for g in db_goals},

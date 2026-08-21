@@ -21,6 +21,7 @@ class UserProfileDB(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(index=True)
     owner_id: Optional[int] = Field(default=None, foreign_key="accountdb.id", index=True)
+    currency: str = Field(default="USD")
     
     # Store dynamic streams & balances as JSON columns
     income: Dict[str, float] = Field(default_factory=dict, sa_type=JSON)

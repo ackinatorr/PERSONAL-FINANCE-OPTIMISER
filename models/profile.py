@@ -8,6 +8,7 @@ class Goal(BaseModel):
 
 class UserProfile(BaseModel):
     name: str
+    currency: str = "USD"  # Display denomination; amounts are entered in this currency.
     # Using dictionaries to handle multiple streams/types
     income: Dict[str, float]       # e.g., {"salary": 5000, "freelance": 1000}
     expenses: Dict[str, float]     # e.g., {"rent": 1500, "groceries": 400}

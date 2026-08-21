@@ -19,6 +19,7 @@ import tempfile
 from fpdf import FPDF
 from models.engine import OptimizationResult, AdvancedOptimizationResult
 from models.profile import UserProfile
+from utils.currency import format_currency
 
 
 class FinancialReportPDF(FPDF):
@@ -199,7 +200,7 @@ def generate_pdf_report(
     return abs_path
 
 
-def generate_allocation_pdf(opt_result) -> str:
+def generate_allocation_pdf(opt_result, currency: str = "USD") -> str:
     """
     Generates a PDF report for an OptimizationResult or AdvancedOptimizationResult
     using a temporary file suitable for Streamlit downloads.
@@ -222,7 +223,8 @@ def generate_allocation_pdf(opt_result) -> str:
     pdf.cell(0, 10, text=f"Profile: {sanitize_text(user_name)}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 12)
     pdf.cell(0, 10, text=f"Engine Status: {sanitize_text(status)}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 10, text=f"Adjusted Monthly Surplus: ${surplus:,.2f}", new_x="LMARGIN", new_y="NEXT")
+    pdf_money = lambda amount: sanitize_text(format_currency(amount, currency, 2).replace("₹", "INR "))
+    pdf.cell(0, 10, text=f"Adjusted Monthly Surplus: {pdf_money(surplus)}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(5)
     
     # Allocations Section
@@ -242,7 +244,7 @@ def generate_allocation_pdf(opt_result) -> str:
                 pdf.set_font("Helvetica", "", 12)
                 
                 for item_name, amount in items.items():
-                    pdf.cell(0, 10, text=f"  - {sanitize_text(item_name)}: ${amount:,.2f}", new_x="LMARGIN", new_y="NEXT")
+                    pdf.cell(0, 10, text=f"  - {sanitize_text(item_name)}: {pdf_money(amount)}", new_x="LMARGIN", new_y="NEXT")
                 pdf.ln(2)
 
     # Save to a temporary file so Streamlit can read it
