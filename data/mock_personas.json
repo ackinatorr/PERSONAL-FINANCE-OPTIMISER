@@ -1,0 +1,35 @@
+[
+  {
+    "name": "Persona A - Debt Heavyweight",
+    "income": {"salary": 7000.0},
+    "expenses": {"fixed": 3000.0, "variable": 1000.0},
+    "assets": {"checking": 1500.0},
+    "liabilities": {"credit_card": 12000.0, "car_loan": 25000.0},
+    "interest_rates": {"credit_card": 0.22, "car_loan": 0.07},
+    "expected_returns": {"checking": 0.01},
+    "goals": {"payoff_debt": {"target_amount": 37000.0, "deadline": "2028-01-01"}},
+    "risk_constraint": "conservative"
+  },
+  {
+    "name": "Persona B - Volatile Freelancer",
+    "income": {"base": 2000.0, "freelance_avg": 3500.0},
+    "expenses": {"fixed": 2500.0, "variable": 1500.0},
+    "assets": {"savings": 8000.0, "crypto": 2000.0},
+    "liabilities": {"personal_loan": 4000.0},
+    "interest_rates": {"personal_loan": 0.10},
+    "expected_returns": {"savings": 0.04, "crypto": 0.15},
+    "goals": {"emergency_fund": {"target_amount": 15000.0, "deadline": "2027-06-01"}},
+    "risk_constraint": "moderate"
+  },
+  {
+    "name": "Aarav - Aggressive Saver",
+    "income": {"salary": 9000.0},
+    "expenses": {"fixed": 2000.0, "variable": 800.0},
+    "assets": {"index_funds": 45000.0, "savings": 10000.0},
+    "liabilities": {},
+    "interest_rates": {},
+    "expected_returns": {"index_funds": 0.08, "savings": 0.04},
+    "goals": {"house_downpayment": {"target_amount": 100000.0, "deadline": "2030-12-31"}},
+    "risk_constraint": "aggressive"
+  }
+]
