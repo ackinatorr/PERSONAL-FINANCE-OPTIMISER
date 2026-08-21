@@ -1,157 +1,206 @@
+"""
+LP Optimization Engine
+======================
+
+Mathematical Framework (Linear Programming):
+----------------------------------------------
+Monthly Surplus:
+    S = sum(Income) - sum(Expenses)
+
+Decision Variables:
+    x_i  = allocation to investable asset i      (>= 0)
+    y_j  = allocation to debt repayment j        (>= min_payment_j)
+
+Objective — Maximize total yield Z:
+    Z = sum(x_i * r_i)   <- investment return
+      + sum(y_j * c_j)   <- interest avoided (yield from debt payoff)
+
+Constraints:
+    1. sum(x_i) + sum(y_j) <= S          (cannot exceed monthly surplus)
+    2. y_j >= 0.02 * L_j  for all j      (minimum 2% of liability balance)
+    3. y_j <= L_j          for all j      (cannot overpay a debt)
+    4. x_i >= 0            for all i      (no short-selling)
+    5. Emergency fund floor:
+       if emergency_gap > 0:
+           x_emergency >= emergency_monthly_floor
+"""
+
 from typing import List, Optional
+from pulp import (
+    LpProblem, LpMaximize, LpVariable, LpStatus,
+    lpSum, value, PULP_CBC_CMD
+)
 from models.profile import UserProfile
 from models.engine import OptimizationResult
-from datetime import date
 
-# Risk multiplier: how aggressively to invest vs. save emergency cash
-RISK_MULTIPLIER = {"conservative": 0.2, "moderate": 0.5, "aggressive": 0.8}
-
-# Emergency fund target: months of expenses to keep as liquid buffer
-EMERGENCY_FUND_MONTHS = {"conservative": 6, "moderate": 4, "aggressive": 2}
-
-# Interest rate threshold: pay off any debt above this before investing
-HIGH_INTEREST_THRESHOLD = 0.08  # 8%
+# ── Constants ────────────────────────────────────────────────────────────────
+EMERGENCY_MONTHS = {"conservative": 6, "moderate": 4, "aggressive": 2}
+MIN_DEBT_PAYMENT_RATE = 0.02   # 2% of liability balance minimum per month
 
 
 def run_optimization(profile: UserProfile) -> OptimizationResult:
-    """Core monthly cash-flow optimizer for a given UserProfile."""
-
-    # ── 1. Basic Financials ─────────────────────────────────────────────────
-    total_income = sum(profile.income.values())
+    """
+    Solves the LP allocation problem for a single UserProfile.
+    Maximizes: Z = sum(x_i * r_i) + sum(y_j * c_j)
+    """
+    # ── 1. Compute Surplus (S) ───────────────────────────────────────────────
+    total_income   = sum(profile.income.values())
     total_expenses = sum(profile.expenses.values())
-    monthly_surplus = total_income - total_expenses
-    total_assets = sum(profile.assets.values())
-    total_liabilities = sum(profile.liabilities.values())
+    S              = total_income - total_expenses       # Monthly Surplus
 
+    total_assets      = sum(profile.assets.values())
+    total_liabilities = sum(profile.liabilities.values())
     alerts = []
 
-    # ── 2. Emergency Fund Gap ───────────────────────────────────────────────
-    target_months = EMERGENCY_FUND_MONTHS[profile.risk_constraint]
-    target_emergency_fund = total_expenses * target_months
-    current_emergency_cash = profile.assets.get("savings", 0) + profile.assets.get("checking", 0)
-    emergency_gap = max(0, target_emergency_fund - current_emergency_cash)
+    # ── 2. Emergency Fund Gap ────────────────────────────────────────────────
+    months_needed      = EMERGENCY_MONTHS[profile.risk_constraint]
+    target_emergency   = total_expenses * months_needed
+    current_liquid     = (profile.assets.get("savings", 0)
+                          + profile.assets.get("checking", 0))
+    emergency_gap      = max(0.0, target_emergency - current_liquid)
 
-    # ── 3. Debt Priority Allocation ─────────────────────────────────────────
-    # Split debts into high-interest (pay aggressively) vs. low-interest (minimum only)
-    high_debts = {k: v for k, v in profile.liabilities.items()
-                  if profile.interest_rates.get(k, 0) >= HIGH_INTEREST_THRESHOLD}
-    low_debts = {k: v for k, v in profile.liabilities.items()
-                 if profile.interest_rates.get(k, 0) < HIGH_INTEREST_THRESHOLD}
-
-    remaining_surplus = monthly_surplus
-
-    # Step A: Minimum emergency fund contribution first
+    # Minimum monthly emergency contribution (if gap exists)
+    # Aim to close the gap within 12 months, capped at 25% of surplus
+    emergency_floor = 0.0
     if emergency_gap > 0:
-        emergency_contribution = min(remaining_surplus * 0.25, emergency_gap)
-        remaining_surplus -= emergency_contribution
-        alerts.append(f"⚠️ Emergency fund gap of ${emergency_gap:,.0f}. Contributing ${emergency_contribution:,.0f}/mo.")
-    else:
-        emergency_contribution = 0.0
+        emergency_floor = min(emergency_gap / 12, S * 0.25)
+        alerts.append(
+            f"Emergency fund gap of ${emergency_gap:,.0f}. "
+            f"Allocating at least ${emergency_floor:,.0f}/mo."
+        )
 
-    # Step B: Aggressively pay high-interest debt (avalanche method)
-    debt_allocations = {}
-    for debt_name, debt_balance in high_debts.items():
-        apr = profile.interest_rates.get(debt_name, 0)
-        # Monthly minimum = 1% of balance or interest accrued this month, whichever is higher
-        min_payment = max(debt_balance * 0.01, debt_balance * apr / 12)
-        # Aggressive: allocate up to 40% of remaining surplus toward this debt
-        aggressive_payment = min(remaining_surplus * 0.40, debt_balance)
-        payment = max(min_payment, aggressive_payment)
-        payment = min(payment, debt_balance)  # Can't pay more than owed
-        debt_allocations[debt_name] = round(payment, 2)
-        remaining_surplus -= payment
-        if apr > 0.15:
-            alerts.append(f"🚨 High-interest debt '{debt_name}' at {apr*100:.0f}% APR. Prioritizing payoff!")
+    # Effective surplus after emergency floor
+    S_available = max(0.0, S - emergency_floor)
 
-    # Minimum payments on low-interest debt
-    for debt_name, debt_balance in low_debts.items():
-        apr = profile.interest_rates.get(debt_name, 0)
-        min_payment = max(debt_balance * 0.005, debt_balance * apr / 12)
-        payment = min(min_payment, debt_balance)
-        debt_allocations[debt_name] = round(payment, 2)
-        remaining_surplus -= payment
+    # ── 3. Build Investable Assets ───────────────────────────────────────────
+    # Exclude pure-cash accounts; only include assets with expected returns
+    asset_names   = list(profile.expected_returns.keys())
+    asset_returns = {a: profile.expected_returns[a] for a in asset_names}
 
-    # ── 4. Investment Allocation ─────────────────────────────────────────────
-    risk_mult = RISK_MULTIPLIER[profile.risk_constraint]
-    invest_pool = max(0, remaining_surplus) * risk_mult
-    save_pool = max(0, remaining_surplus) * (1 - risk_mult)
+    # ── 4. Build Debt Variables ──────────────────────────────────────────────
+    debt_names      = list(profile.liabilities.keys())
+    debt_balances   = {d: profile.liabilities[d]     for d in debt_names}
+    debt_rates      = {d: profile.interest_rates.get(d, 0.0) for d in debt_names}
+    min_payments    = {d: MIN_DEBT_PAYMENT_RATE * debt_balances[d] for d in debt_names}
 
-    # Distribute investment across expected-return assets (proportional to return rate)
-    asset_allocations = {}
-    investable_assets = {k: v for k, v in profile.expected_returns.items()
-                         if k not in ("checking", "savings")}
-    total_return_weight = sum(investable_assets.values()) or 1
+    # ── 5. Formulate LP ─────────────────────────────────────────────────────
+    prob = LpProblem(f"FinanceOptimiser_{profile.name}", LpMaximize)
 
-    for asset, ret in investable_assets.items():
-        weight = ret / total_return_weight
-        asset_allocations[asset] = round(invest_pool * weight, 2)
+    # Decision variables: x_i (investments), y_j (debt payments)
+    x = {a: LpVariable(f"x_{a}", lowBound=0) for a in asset_names}
+    y = {d: LpVariable(f"y_{d}", lowBound=min_payments[d],
+                        upBound=debt_balances[d])
+         for d in debt_names}
 
-    # Remainder goes to savings
-    if save_pool > 0:
-        asset_allocations["savings"] = round(save_pool, 2)
+    # Objective: Maximize Z = sum(x_i * r_i) + sum(y_j * c_j)
+    investment_yield = lpSum(x[a] * asset_returns[a] for a in asset_names)
+    debt_yield       = lpSum(y[d] * debt_rates[d]    for d in debt_names)
+    prob += investment_yield + debt_yield, "Maximize_Total_Yield"
 
-    # ── 5. Projections ───────────────────────────────────────────────────────
-    # Months to debt-free (simple estimate using avalanche payoff rate)
+    # Constraint 1: Total allocations <= available surplus
+    prob += (
+        lpSum(x[a] for a in asset_names) + lpSum(y[d] for d in debt_names)
+        <= S_available,
+        "Budget_Constraint"
+    )
+
+    # Constraint 2 is embedded via lowBound on y_j (y_j >= 0.02 * L_j)
+    # Constraint 3 is embedded via upBound  on y_j (y_j <= L_j)
+
+    # ── 6. Solve ─────────────────────────────────────────────────────────────
+    prob.solve(PULP_CBC_CMD(msg=0))
+
+    solve_status = LpStatus[prob.status]
+    if solve_status != "Optimal":
+        alerts.append(f"LP solver status: {solve_status}. Using minimum feasible allocation.")
+
+    # ── 7. Extract Results ───────────────────────────────────────────────────
+    asset_allocations = {
+        a: round(max(0.0, value(x[a]) or 0.0), 2) for a in asset_names
+    }
+    debt_allocations = {
+        d: round(max(min_payments[d], value(y[d]) or min_payments[d]), 2)
+        for d in debt_names
+    }
+
+    Z = value(prob.objective) or 0.0
+
+    # ── 8. Derived Metrics ───────────────────────────────────────────────────
+    # Months to debt-free based on LP-optimal payments
     total_debt_payments = sum(debt_allocations.values())
-    months_to_debt_free = None
+    months_to_debt_free: Optional[float] = None
     if total_liabilities > 0 and total_debt_payments > 0:
         months_to_debt_free = round(total_liabilities / total_debt_payments, 1)
 
-    # Estimated 12-month net worth change
-    avg_return = (sum(r * profile.assets.get(a, 0) for a, r in profile.expected_returns.items())
-                  / (total_assets or 1))
-    investment_growth_12m = total_assets * avg_return
-    new_investments_12m = sum(asset_allocations.values()) * 12
-    debt_reduction_12m = total_debt_payments * 12
-    net_worth_projection_12m = (
-        total_assets + investment_growth_12m + new_investments_12m
-        - (total_liabilities - debt_reduction_12m)
+    # 12-month net-worth projection
+    avg_asset_return = (
+        sum(asset_returns.get(a, 0) * profile.assets.get(a, 0) for a in asset_names)
+        / (total_assets or 1)
+    )
+    investment_growth_12m = total_assets * avg_asset_return
+    new_investments_12m   = sum(asset_allocations.values()) * 12
+    debt_reduction_12m    = total_debt_payments * 12
+    net_worth_projection  = (
+        total_assets
+        + investment_growth_12m
+        + new_investments_12m
+        - max(0, total_liabilities - debt_reduction_12m)
     )
 
     # Goal progress in 12 months
-    goal_progress_pct = None
+    goal_progress_pct: Optional[float] = None
     if profile.goals:
-        primary_goal = list(profile.goals.values())[0]
-        total_saved_12m = sum(asset_allocations.values()) * 12 + total_assets
-        goal_progress_pct = round(min((total_saved_12m / primary_goal.target_amount) * 100, 100), 1)
+        primary_goal   = list(profile.goals.values())[0]
+        total_saved_12 = sum(asset_allocations.values()) * 12 + total_assets
+        goal_progress_pct = round(
+            min((total_saved_12 / primary_goal.target_amount) * 100, 100), 1
+        )
 
-    # ── 6. Health Indicators ─────────────────────────────────────────────────
-    dti = round((total_liabilities / (total_income * 12)) * 100, 1) if total_income > 0 else 0
-    savings_rate = round((sum(asset_allocations.values()) / total_income) * 100, 1) if total_income > 0 else 0
+    # DTI and savings rate
+    dti          = round((total_liabilities / (total_income * 12)) * 100, 1) if total_income else 0
+    total_alloc  = sum(asset_allocations.values())
+    savings_rate = round((total_alloc / total_income) * 100, 1) if total_income else 0
 
-    # Composite Financial Health Score (0-100)
+    # Composite Financial Health Score (0–100)
     score = 100.0
-    if dti > 36: score -= 20       # High DTI penalty
-    if dti > 50: score -= 15       # Severe DTI penalty
-    if emergency_gap > 0: score -= 15   # No emergency fund penalty
-    if savings_rate < 10: score -= 10   # Low savings rate
-    if any(r > 0.15 for r in profile.interest_rates.values()): score -= 20  # High-interest debt
-    if monthly_surplus < 0: score -= 25  # Negative cash flow
+    if dti > 36:  score -= 20
+    if dti > 50:  score -= 15
+    if emergency_gap > 0: score -= 15
+    if savings_rate < 10: score -= 10
+    if any(r > 0.15 for r in profile.interest_rates.values()): score -= 20
+    if S < 0:     score -= 25
 
-    # ── 7. Low surplus alert ─────────────────────────────────────────────────
-    if monthly_surplus < 500:
-        alerts.append(f"💡 Low monthly surplus of ${monthly_surplus:,.0f}. Consider reviewing expenses.")
+    # Alerts
+    for d, r in debt_rates.items():
+        if r > 0.15:
+            alerts.append(
+                f"High-interest debt '{d}' at {r*100:.0f}% APR flagged. "
+                f"LP allocated ${debt_allocations.get(d, 0):,.0f}/mo."
+            )
+    if S < 500:
+        alerts.append(f"Low monthly surplus ${S:,.0f}. Review expenses.")
 
     return OptimizationResult(
-        user_name=profile.name,
-        risk_constraint=profile.risk_constraint,
-        total_income=total_income,
-        total_expenses=total_expenses,
-        monthly_surplus=monthly_surplus,
-        total_assets=total_assets,
-        total_liabilities=total_liabilities,
-        emergency_fund_contribution=round(emergency_contribution, 2),
-        debt_allocations=debt_allocations,
-        asset_allocations=asset_allocations,
-        months_to_debt_free=months_to_debt_free,
-        net_worth_projection_12m=round(net_worth_projection_12m, 2),
-        goal_progress_pct=goal_progress_pct,
-        debt_to_income_ratio=dti,
-        savings_rate_pct=savings_rate,
-        financial_health_score=round(max(0, score), 1),
-        alerts=alerts
+        user_name                = profile.name,
+        risk_constraint          = profile.risk_constraint,
+        total_income             = total_income,
+        total_expenses           = total_expenses,
+        monthly_surplus          = S,
+        total_assets             = total_assets,
+        total_liabilities        = total_liabilities,
+        emergency_fund_contribution = round(emergency_floor, 2),
+        debt_allocations         = debt_allocations,
+        asset_allocations        = asset_allocations,
+        months_to_debt_free      = months_to_debt_free,
+        net_worth_projection_12m = round(net_worth_projection, 2),
+        goal_progress_pct        = goal_progress_pct,
+        debt_to_income_ratio     = dti,
+        savings_rate_pct         = savings_rate,
+        financial_health_score   = round(max(0.0, score), 1),
+        alerts                   = alerts,
     )
 
 
 def run_all(profiles: List[UserProfile]) -> List[OptimizationResult]:
+    """Runs LP optimization for every persona and returns all results."""
     return [run_optimization(p) for p in profiles]
