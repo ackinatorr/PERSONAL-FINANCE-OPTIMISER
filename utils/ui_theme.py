@@ -13,7 +13,7 @@ def apply_theme():
     keyboard focus rings, and high-visibility dark mode contrast.
     """
     fonts_and_css = """<style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;700&family=Manrope:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,700;1,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
   /* High-Contrast WCAG 2.1 AA Compliant Color Tokens */
@@ -27,7 +27,7 @@ def apply_theme():
   --border: rgba(0, 243, 255, 0.35);
 
   /* Typography scale */
-  --font-display: 'DM Mono', 'Playfair Display', monospace, serif;
+  --font-display: 'Outfit', 'Plus Jakarta Sans', 'Manrope', sans-serif;
   --font-ui: 'Manrope', system-ui, -apple-system, sans-serif;
 
   --type-display: 56px;
@@ -153,9 +153,10 @@ input::placeholder {
 .display-heading {
   font-family: var(--font-display) !important;
   font-size: var(--type-display) !important;
-  line-height: 1.05 !important;
+  font-weight: 800 !important;
+  line-height: 1.08 !important;
   margin: 0 0 16px !important;
-  letter-spacing: -0.5px !important;
+  letter-spacing: -0.8px !important;
   color: #ffffff !important;
 }
 .h1 { font-size: var(--type-h1) !important; margin: 0 0 12px !important; font-weight: 700 !important; color: #ffffff !important; }
