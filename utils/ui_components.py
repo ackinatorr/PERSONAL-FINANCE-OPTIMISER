@@ -70,20 +70,20 @@ def render_hero(eyebrow: str, headline: str, subhead: str, cta_text: str = "Get 
 
 <script>
 // Wire the native button to dispatch a custom event so Streamlit can detect if needed.
-(function(){
-  try {
+(function(){{
+  try {{
     const btn = document.getElementById('hero-cta');
-    if(btn) {
-      btn.addEventListener('click', function(e){
+    if(btn) {{
+      btn.addEventListener('click', function(e){{
         // Visual micro interaction
         btn.style.transform = 'translateY(-2px)';
         setTimeout(()=> btn.style.transform = '', 120);
         // Post a message to parent (useful if embedded)
-        try { window.parent.postMessage({type:'hero-cta-clicked'}, '*'); } catch(e){}
-      });
-    }
-  } catch(e){}
-})();
+        try {{ window.parent.postMessage({{type:'hero-cta-clicked'}}, '*'); }} catch(e){{}}
+      }});
+    }}
+  }} catch(e){{}}
+}})();
 </script>
 """
 
