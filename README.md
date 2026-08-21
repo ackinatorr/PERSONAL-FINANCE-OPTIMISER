@@ -2,8 +2,6 @@
 
 <div align="center">
 
-![Personal Finance Optimiser Header](docs/screenshots/04_editorial_header.png)
-
 ### *Strategic Portfolio Intelligence & 5-Branch Linear Programming Engine*
 
 [![Streamlit App](https://img.shields.io/badge/Streamlit-1.42+-FF4B4B?style=for-the-badge&logo=Streamlit&logoColor=white)](https://streamlit.io)
@@ -13,7 +11,7 @@
 [![Accessibility](https://img.shields.io/badge/Accessibility-WCAG%202.1%20AA-00FF9D?style=for-the-badge)](https://www.w3.org/WAI/standards-guidelines/wcag/)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-[**Explore Live App**](http://localhost:8501) &nbsp;|&nbsp; [**Key Features**](#-key-features) &nbsp;|&nbsp; [**UI Gallery**](#-visual-ui-gallery) &nbsp;|&nbsp; [**LP Formulation**](#-mathematical-lp-formulation) &nbsp;|&nbsp; [**Quickstart**](#-quickstart-guide)
+[**Explore Live App**](http://localhost:8501) &nbsp;|&nbsp; [**Key Features**](#-key-features--capabilities) &nbsp;|&nbsp; [**LP Formulation**](#-mathematical-lp-formulation) &nbsp;|&nbsp; [**Quickstart**](#-quickstart-guide)
 
 </div>
 
@@ -67,24 +65,6 @@ The system features a **Google-style authentication portal**, **Netflix-style mu
 ### 8. ♿ WCAG 2.1 AA Accessibility & Stylish Typography
 - High-contrast **Outfit** & **Plus Jakarta Sans** Google Fonts.
 - Glowing cyan focus rings (`outline: 3px solid #00f3ff`) for 100% keyboard navigation accessibility (`Tab` / `Enter`).
-
----
-
-## 📸 Visual UI Gallery
-
-| Feature | Visual Interface |
-|---|---|
-| **Google Security Access Portal** | ![Auth Portal](docs/screenshots/01_auth_portal.png) |
-| **Netflix Multi-Profile Chooser** | ![Who's Managing Finance](docs/screenshots/02_whos_managing_finance.png) |
-| **Profile PIN Lock Security** | ![PIN Security Modal](docs/screenshots/03_pin_security_dialog.png) |
-| **Create Financial Profile Modal** | ![Create Profile Modal Top](docs/screenshots/create_profile_modal_top.jpg) <br> ![Create Profile Modal Bottom](docs/screenshots/create_profile_modal_bottom.jpg) |
-| **Main Dashboard & Particle Canvas** | ![AI Data Flow Canvas](docs/screenshots/ai_data_flow_canvas.jpg) |
-| **Glassmorphism Portfolio Cards** | ![Main Dashboard Glass Cards](docs/screenshots/main_dashboard_glass_cards.jpg) |
-| **Real-Time Market Radar** | ![Market Radar](docs/screenshots/market_radar.jpg) |
-| **Surplus Allocation & Wealth Charts** | ![Allocation Pie Chart](docs/screenshots/allocation_wealth_pie.jpg) |
-| **Net Worth: Current vs Projected** | ![Net Worth Comparison](docs/screenshots/net_worth_comparison.jpg) |
-| **Per-Asset Balances Table** | ![Per Asset Balances](docs/screenshots/per_asset_balances.png) |
-| **Executive PDF Advisory Report** | ![PDF Download](docs/screenshots/pdf_report_download.jpg) |
 
 ---
 
@@ -147,11 +127,9 @@ Open your browser at **`http://localhost:8501`**.
 finance_optimiser/
 ├── app.py                     # Main Streamlit Application & Routing Engine
 ├── requirements.txt           # Dependency Manifest (Streamlit, PuLP, Plotly, FPDF)
-├── README.md                  # Comprehensive Documentation & UI Showcase
+├── README.md                  # Comprehensive Documentation
 ├── data/
 │   └── mock_personas.json     # Preset Financial Profiles (Person A, Person B, Aarav)
-├── docs/
-│   └── screenshots/           # Gallery of UI Screenshots
 ├── models/
 │   ├── database.py            # SQLite Database Schemas (AccountDB, UserProfileDB)
 │   ├── engine.py              # OptimizationResult Data Classes
