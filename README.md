@@ -21,3 +21,10 @@ python -m venv venv
 # Install dependencies
 pip install numpy pandas scipy pulp matplotlib seaborn plotly pydantic
 ```
+
+## 🤝 Contributing
+Contributions are welcome! Please check out [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on how to fork, develop, and submit pull requests.
+
+## 📄 License
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
