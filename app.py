@@ -40,6 +40,7 @@ from utils.scenarios import (
     run_all_scenarios,
 )
 from utils.pdf_generator import generate_allocation_pdf
+from utils.ai_data_flow import render_ai_data_flow
 
 # ── Page Config ──────────────────────────────────────────────────────────
 st.set_page_config(
@@ -299,6 +300,9 @@ st.markdown(f"""
   <p>5-Branch LP Engine &nbsp;|&nbsp; Profile: <strong>{active_user.name}</strong> &nbsp;|&nbsp; Status: <strong>{result.status}</strong></p>
 </div>
 """, unsafe_allow_html=True)
+
+# 01 — AI DATA FLOW Neural Network Particle Animation
+render_ai_data_flow(insight_text=f"Optimal Strategy Generated for {active_user.name} • Score: {result.financial_health_score}/100")
 
 col_h1, col_h2 = st.columns([3, 1])
 with col_h1:
