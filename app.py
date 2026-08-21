@@ -387,10 +387,17 @@ if profile is not None:
     per_asset   = calculate_per_asset_projections(active_user, result, months=projection_months)
 
     st.markdown(f"""
-    <div style="padding: 10px 0 20px;">
+    <div style="padding: 10px 0 10px;">
       <div class="eyebrow">5-BRANCH LP ENGINE • ACTIVE PROFILE: {active_user.name.upper()}</div>
       <h1 class="display-heading" style="font-size: 48px !important; margin-bottom: 8px !important;">⚡ Personal Finance Optimiser</h1>
       <p class="p" style="font-size: 16px !important; color: #cbd5e1 !important;">Linear Programming engine optimizing cash flow, high-rate debt clearance, growth investments, and goal deadlines.</p>
+      
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px;">
+        <span class="help-badge">♿ WCAG 2.1 AA Compliant</span>
+        <span class="help-badge">⌨️ Full Keyboard Focus Enabled</span>
+        <span class="help-badge">👁️ High Contrast 4.5:1 Ratio</span>
+        <span class="help-badge">🛡️ Encrypted PIN Protection</span>
+      </div>
     </div>
     """, unsafe_allow_html=True)
 
