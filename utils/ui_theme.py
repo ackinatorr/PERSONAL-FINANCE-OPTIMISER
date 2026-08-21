@@ -3,7 +3,7 @@ utils/ui_theme.py
 
 Global design tokens and theme application for the editorial redesign.
 Call apply_theme() early in the Streamlit app to inject CSS variables, fonts,
-accessibility helpers, and utility classes used across components.
+accessibility helpers, and utility classes cleanly into the document.
 """
 
 import streamlit as st
@@ -11,12 +11,11 @@ import streamlit as st
 
 def apply_theme():
     """Inject global CSS, design tokens, typography scale, reduced-motion handling,
-    focus styles, and utility classes into the Streamlit app page.
+    focus styles, and utility classes cleanly into the Streamlit app page.
     """
-    css = """
-<!-- Fonts -->
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;700&family=Manrope:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,700;1,600&display=swap" rel="stylesheet">
-<style>
+    fonts_and_css = """<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;700&family=Manrope:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,700;1,600&display=swap');
+
 :root {
   /* Color tokens */
   --bg: #08090d;
@@ -108,11 +107,11 @@ body, [class*="css"] {
 /* Focus states for accessibility */
 :focus { outline: 2px dashed var(--accent); outline-offset: 4px; }
 
-/* Utility for reveal animations (used by ScrollTrigger) */
+/* Utility for reveal animations */
 .reveal { opacity:0; transform: translateY(24px); will-change: transform, opacity; }
 
-/* Prevent Streamlit default over-styling for some elements */
-[data-testid="stSidebar"] { background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent) !important; border-right: 1px solid var(--border) !important; }
+/* Sidebar styling */
+[data-testid="stSidebar"] { background: linear-gradient(180deg, rgba(13,16,23,0.95), rgba(8,9,13,0.98)) !important; border-right: 1px solid var(--border) !important; }
 
 /* Metric Cards & Dialog Overrides */
 [data-testid="stMetric"] {
@@ -125,6 +124,5 @@ body, [class*="css"] {
   color: var(--accent) !important;
   font-family: var(--font-display) !important;
 }
-</style>
-"""
-    st.markdown(css, unsafe_allow_html=True)
+</style>"""
+    st.markdown(fonts_and_css, unsafe_allow_html=True)
