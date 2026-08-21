@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "personal-finance-optimiser"
+version = "1.1.0"
+description = "Mathematical optimization and simulation engine that balances savings, investments, debt repayment, emergency reserves, and financial goals."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["finance", "optimization", "linear-programming", "tvm", "planning"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Office/Business :: Financial",
+]
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=3.0",
+    "scipy>=1.18",
+    "pulp>=3.3",
+    "matplotlib>=3.11",
+    "seaborn>=0.13",
+    "plotly>=6.0",
+    "pydantic>=2.13",
+    "sqlmodel>=0.0.39",
+    "streamlit>=1.40",
+    "fpdf2>=2.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.4"]
+
+[project.scripts]
+finance-optimiser = "cli:main"
+
+[tool.setuptools]
+packages = ["models", "utils"]
+py-modules = ["cli"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

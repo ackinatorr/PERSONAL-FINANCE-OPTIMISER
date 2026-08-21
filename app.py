@@ -322,7 +322,7 @@ with tab1:
     # Net Worth Snapshot
     with col_b:
         current_nw = result.total_assets - result.total_liabilities
-        future_nw  = calculate_projected_wealth(profile, result, months=projection_months)
+        future_nw  = calculate_projected_wealth(active_user, result, months=projection_months)
         df_nw = pd.DataFrame([
             {"Period": "Current", "Net Worth": current_nw},
             {"Period": f"In {projection_months} Months", "Net Worth": future_nw},
@@ -346,8 +346,8 @@ with tab1:
     asset_rows = [
         {
             "Asset": a,
-            "Current Balance ($)": profile.assets.get(a, 0.0),
-            "Expected Return (% p.a.)": f"{profile.expected_returns.get(a, 0)*100:.1f}%",
+            "Current Balance ($)": active_user.assets.get(a, 0.0),
+            "Expected Return (% p.a.)": f"{active_user.expected_returns.get(a, 0)*100:.1f}%",
             "Monthly Allocation ($)": result.asset_allocations.get(a, 0.0),
             f"Projected Balance at {projection_months}M ($)": v,
         }
