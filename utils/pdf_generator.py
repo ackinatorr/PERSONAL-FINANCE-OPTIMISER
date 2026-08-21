@@ -15,8 +15,9 @@ from typing import Optional
 # Ensure project root is in sys.path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+import tempfile
 from fpdf import FPDF
-from models.engine import OptimizationResult
+from models.engine import OptimizationResult, AdvancedOptimizationResult
 from models.profile import UserProfile
 
 
@@ -196,6 +197,58 @@ def generate_pdf_report(
     abs_path = os.path.abspath(output_filename)
     pdf.output(abs_path)
     return abs_path
+
+
+def generate_allocation_pdf(opt_result) -> str:
+    """
+    Generates a PDF report for an OptimizationResult or AdvancedOptimizationResult
+    using a temporary file suitable for Streamlit downloads.
+    """
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    
+    # Header
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 10, text="Personal Finance Optimization Report", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(10)
+    
+    # Profile & Status
+    user_name = getattr(opt_result, "user_name", "User Profile")
+    status = getattr(opt_result, "status", "Optimal")
+    surplus = getattr(opt_result, "adjusted_surplus", getattr(opt_result, "monthly_surplus", 0.0))
+    
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.cell(0, 10, text=f"Profile: {sanitize_text(user_name)}", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 12)
+    pdf.cell(0, 10, text=f"Engine Status: {sanitize_text(status)}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 10, text=f"Adjusted Monthly Surplus: ${surplus:,.2f}", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(5)
+    
+    # Allocations Section
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(0, 10, text="Recommended Allocations", new_x="LMARGIN", new_y="NEXT")
+    pdf.line(10, pdf.get_y(), 200, pdf.get_y())
+    pdf.ln(5)
+    
+    pdf.set_font("Helvetica", "", 12)
+    
+    allocations = getattr(opt_result, "allocations", {})
+    if allocations:
+        for category, items in allocations.items():
+            if items:
+                pdf.set_font("Helvetica", "B", 12)
+                pdf.cell(0, 10, text=f"{category.capitalize()} Strategy:", new_x="LMARGIN", new_y="NEXT")
+                pdf.set_font("Helvetica", "", 12)
+                
+                for item_name, amount in items.items():
+                    pdf.cell(0, 10, text=f"  - {sanitize_text(item_name)}: ${amount:,.2f}", new_x="LMARGIN", new_y="NEXT")
+                pdf.ln(2)
+
+    # Save to a temporary file so Streamlit can read it
+    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+    pdf.output(temp_file.name)
+    return temp_file.name
 
 
 if __name__ == "__main__":

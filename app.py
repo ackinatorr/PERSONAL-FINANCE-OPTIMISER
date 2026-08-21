@@ -254,15 +254,15 @@ k5.metric("Savings Rate",         f"{result.savings_rate_pct}%",
           delta=f"{'Above' if result.savings_rate_pct >= 20 else 'Below'} 20% target",
           delta_color="normal" if result.savings_rate_pct >= 20 else "inverse")
 
-from utils.pdf_generator import generate_pdf_report
+from utils.pdf_generator import generate_pdf_report, generate_allocation_pdf
 
 # PDF Export Action
-pdf_path = generate_pdf_report(active_user, result, f"Financial_Report_{active_user.name.replace(' ', '_')}.pdf")
-with open(pdf_path, "rb") as f_pdf:
+pdf_temp_path = generate_allocation_pdf(adv_result)
+with open(pdf_temp_path, "rb") as f_pdf:
     st.download_button(
-        label="📄 Export PDF Optimization Report",
+        label="📄 Download 5-Branch PDF Optimization Report",
         data=f_pdf,
-        file_name=os.path.basename(pdf_path),
+        file_name=f"Optimization_Report_{active_user.name.replace(' ', '_')}.pdf",
         mime="application/pdf",
         use_container_width=True,
     )
