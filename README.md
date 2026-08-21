@@ -11,7 +11,7 @@
 [![Accessibility](https://img.shields.io/badge/Accessibility-WCAG%202.1%20AA-00FF9D?style=for-the-badge)](https://www.w3.org/WAI/standards-guidelines/wcag/)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-[**Explore Live App**](http://localhost:8501) &nbsp;|&nbsp; [**Key Features**](#-key-features--capabilities) &nbsp;|&nbsp; [**LP Formulation**](#-mathematical-lp-formulation) &nbsp;|&nbsp; [**Quickstart**](#-quickstart-guide)
+[**Explore Live App**](http://localhost:8501) &nbsp;|&nbsp; [**User Journey Gallery**](#-user-journey-ui-gallery) &nbsp;|&nbsp; [**Key Features**](#-key-features--capabilities) &nbsp;|&nbsp; [**LP Formulation**](#-mathematical-lp-formulation) &nbsp;|&nbsp; [**Quickstart**](#-quickstart-guide)
 
 </div>
 
@@ -23,7 +23,32 @@
 
 By leveraging **5-Branch Linear Programming (LP)** via `PuLP`, the engine analyzes cash flow, emergency reserve mandates, high-APR debt avalanche priorities, compound growth investments, and target goal deadlines to maximize long-term net worth while preserving liquidity.
 
-The system features a **Google-style authentication portal**, **Netflix-style multi-profile chooser** with 4-digit PIN security lock, **real-time stock and fixed income market radar**, **AI data flow particle animations**, and **one-click executive PDF report generation**.
+---
+
+## 📸 User Journey UI Gallery
+
+### Step 1: ➕ Create New Financial Profile — Parameter Setup (Avatar, Income, Savings, Expenses & PIN Security)
+![Create New Profile Modal Parameter Setup](docs/screenshots/01_create_profile_top.jpg)
+
+---
+
+### Step 2: 🎯 Risk Profile, Debt APR & Primary Goal Requirement Setup
+![Create New Profile Modal Risk Profile and Goal Setup](docs/screenshots/02_create_profile_bottom.jpg)
+
+---
+
+### Step 3: ⚡ Main Dashboard & 01 — AI Data Flow Neural Network Particle Canvas
+![Main Dashboard and AI Data Flow Particle Canvas](docs/screenshots/03_dashboard_ai_canvas.jpg)
+
+---
+
+### Step 4: 💳 Glassmorphism Portfolio Cards & Active Profile Controls
+![Main Dashboard Glassmorphism Cards](docs/screenshots/04_dashboard_glass_cards.jpg)
+
+---
+
+### Step 5: 📄 Per-Asset Projected Balances & Executive Financial Advisory Report PDF Exporter
+![Per Asset Projected Balances Table and Executive Advisory Report PDF Download Button](docs/screenshots/05_per_asset_pdf_report.png)
 
 ---
 
@@ -127,9 +152,11 @@ Open your browser at **`http://localhost:8501`**.
 finance_optimiser/
 ├── app.py                     # Main Streamlit Application & Routing Engine
 ├── requirements.txt           # Dependency Manifest (Streamlit, PuLP, Plotly, FPDF)
-├── README.md                  # Comprehensive Documentation
+├── README.md                  # Comprehensive Documentation & UI Gallery
 ├── data/
 │   └── mock_personas.json     # Preset Financial Profiles (Person A, Person B, Aarav)
+├── docs/
+│   └── screenshots/           # Gallery of Sequential Screenshots
 ├── models/
 │   ├── database.py            # SQLite Database Schemas (AccountDB, UserProfileDB)
 │   ├── engine.py              # OptimizationResult Data Classes
