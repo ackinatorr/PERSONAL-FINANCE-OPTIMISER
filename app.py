@@ -46,9 +46,8 @@ from utils.ui_theme import apply_theme
 from utils.ui_components import render_hero
 from utils.ui_cards import render_glass_cards
 from utils.market_radar import render_market_radar
-from utils.ui_components import render_hero
-from utils.ui_cards import render_glass_cards
 from utils.scroll_effects import inject_scroll_effects
+from utils.ui_guide_dialog import show_user_guide_dialog, render_help_button
 
 # ── Page Config ──────────────────────────────────────────────────────────
 st.set_page_config(
@@ -169,9 +168,12 @@ if st.session_state.get("authenticated_account") is None:
         </svg>
       </div>
       <h2 style="color: #f8fafc; font-size: 26px; font-weight: 700; margin: 0 0 6px;">Google Security Access</h2>
-      <p style="color: #cbd5e1; font-size: 14px; margin: 0 0 24px;">Sign in or create your account to unlock private multi-profile financial optimization.</p>
+      <p style="color: #cbd5e1; font-size: 14px; margin: 0 0 20px;">Sign in or create your account to unlock private multi-profile financial optimization.</p>
     </div>
     """, unsafe_allow_html=True)
+
+    # Pulsing Interactive Help Button on Login Page
+    render_help_button(location_key="login")
 
     tab_signin, tab_register, tab_guest = st.tabs([
         "🔑 Sign In to Account", "✨ Create New Account", "🚀 Guest Demo Mode"
@@ -400,6 +402,9 @@ if profile is not None:
       </div>
     </div>
     """, unsafe_allow_html=True)
+
+    # Pulsing Interactive Help Button on Main Dashboard
+    render_help_button(location_key="main_dashboard")
 
     # 01 — AI DATA FLOW Neural Network Particle Animation
     render_ai_data_flow(insight_text=f"Optimal Strategy Generated for {active_user.name} • Score: {result.financial_health_score}/100")
