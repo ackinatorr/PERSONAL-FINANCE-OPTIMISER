@@ -200,11 +200,24 @@ def generate_pdf_report(
     return abs_path
 
 
-def generate_allocation_pdf(opt_result, currency: str = "USD") -> str:
+def generate_allocation_pdf(profile_or_result, result=None, months: int = 12, currency: str = "USD") -> bytes:
     """
-    Generates a PDF report for an OptimizationResult or AdvancedOptimizationResult
-    using a temporary file suitable for Streamlit downloads.
+    Generates PDF bytes for an OptimizationResult or UserProfile
+    and returns raw bytes suitable for Streamlit st.download_button.
+    Handles flexible argument signatures:
+      generate_allocation_pdf(user_profile, opt_result, months=12)
+      generate_allocation_pdf(opt_result, currency="USD")
     """
+    if isinstance(profile_or_result, UserProfile) and result is not None:
+        user_profile = profile_or_result
+        opt_result = result
+    elif isinstance(profile_or_result, (OptimizationResult, AdvancedOptimizationResult)):
+        opt_result = profile_or_result
+        user_profile = None
+    else:
+        opt_result = result or profile_or_result
+        user_profile = profile_or_result if isinstance(profile_or_result, UserProfile) else None
+
     pdf = FPDF()
     pdf.add_page()
     pdf.set_auto_page_break(auto=True, margin=15)
@@ -215,7 +228,7 @@ def generate_allocation_pdf(opt_result, currency: str = "USD") -> str:
     pdf.ln(10)
     
     # Profile & Status
-    user_name = getattr(opt_result, "user_name", "User Profile")
+    user_name = user_profile.name if user_profile else getattr(opt_result, "user_name", "User Profile")
     status = getattr(opt_result, "status", "Optimal")
     surplus = getattr(opt_result, "adjusted_surplus", getattr(opt_result, "monthly_surplus", 0.0))
     
@@ -223,6 +236,7 @@ def generate_allocation_pdf(opt_result, currency: str = "USD") -> str:
     pdf.cell(0, 10, text=f"Profile: {sanitize_text(user_name)}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 12)
     pdf.cell(0, 10, text=f"Engine Status: {sanitize_text(status)}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 10, text=f"Projection Horizon: {months} Months", new_x="LMARGIN", new_y="NEXT")
     pdf_money = lambda amount: sanitize_text(format_currency(amount, currency, 2).replace("₹", "INR "))
     pdf.cell(0, 10, text=f"Adjusted Monthly Surplus: {pdf_money(surplus)}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(5)
@@ -247,10 +261,8 @@ def generate_allocation_pdf(opt_result, currency: str = "USD") -> str:
                     pdf.cell(0, 10, text=f"  - {sanitize_text(item_name)}: {pdf_money(amount)}", new_x="LMARGIN", new_y="NEXT")
                 pdf.ln(2)
 
-    # Save to a temporary file so Streamlit can read it
-    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
-    pdf.output(temp_file.name)
-    return temp_file.name
+    # Return PDF bytes directly for Streamlit download_button
+    return bytes(pdf.output())
 
 
 if __name__ == "__main__":
