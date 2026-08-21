@@ -26,7 +26,10 @@ warnings.filterwarnings("ignore")
 # ── Internal modules ────────────────────────────────────────────────────────
 from models.profile import UserProfile, Goal
 from models.engine import OptimizationResult
-from utils.db_manager import init_db, seed_db_from_json, get_user_profile, save_user_profile
+from utils.db_manager import (
+    init_db, seed_db_from_json, get_user_profile, save_user_profile,
+    create_account, authenticate_account, list_account_profiles, get_account_profile,
+)
 from utils.optimizer import run_optimization, optimize_full_profile
 from models.projection import (
     calculate_projected_wealth,
@@ -52,102 +55,59 @@ st.set_page_config(
 # ── Global CSS ──────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
-  html, body, [class*="css"] { font-family: 'Plus Jakarta Sans', sans-serif; }
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+  :root { --ink: #10243e; --muted: #61738a; --paper: #f6f8fb; --surface: #ffffff; --line: #e4eaf1; --teal: #0d8b84; --teal-dark: #086b66; --gold: #c99336; }
+  html, body, [class*="css"] { font-family: 'Manrope', sans-serif; }
+  [data-testid="stAppViewContainer"] { background: linear-gradient(145deg, #f8fafc 0%, #eef4f4 56%, #f8f7f3 100%) !important; color: var(--ink) !important; }
+  [data-testid="stHeader"] { background: rgba(248, 250, 252, 0.76) !important; }
+  .block-container { max-width: 1440px; padding-top: 2.15rem !important; padding-bottom: 3rem !important; }
 
-  /* App Background */
-  [data-testid="stAppViewContainer"] {
-    background: radial-gradient(circle at 50% 0%, #131722 0%, #08090d 100%) !important;
-    color: #f1f5f9 !important;
-  }
-  
-  /* Sidebar */
-  section[data-testid="stSidebar"] {
-    background: #0d1017 !important;
-    border-right: 1px solid rgba(0, 243, 255, 0.2);
-    box-shadow: 5px 0 25px rgba(0, 0, 0, 0.5);
-  }
+  section[data-testid="stSidebar"] { background: #10243e !important; border-right: 1px solid rgba(255,255,255,.08); }
+  section[data-testid="stSidebar"] * { color: #edf5f5 !important; }
+  section[data-testid="stSidebar"] [data-baseweb="select"] > div,
+  section[data-testid="stSidebar"] [data-baseweb="input"] > div { background: rgba(255,255,255,.08) !important; border-color: rgba(255,255,255,.16) !important; }
+  section[data-testid="stSidebar"] hr { border-color: rgba(255,255,255,.13) !important; }
 
-  /* Metric cards with glowing neon borders */
-  [data-testid="stMetric"] {
-    background: rgba(15, 23, 42, 0.75) !important;
-    border: 1px solid rgba(0, 243, 255, 0.3) !important;
-    border-radius: 14px !important;
-    padding: 16px !important;
-    box-shadow: 0 0 20px rgba(0, 243, 255, 0.12), inset 0 0 15px rgba(0, 243, 255, 0.05) !important;
-    backdrop-filter: blur(12px) !important;
-    transition: all 0.3s ease;
-  }
-  [data-testid="stMetric"]:hover {
-    border-color: #00f3ff !important;
-    box-shadow: 0 0 30px rgba(0, 243, 255, 0.3) !important;
-    transform: translateY(-2px);
-  }
-  [data-testid="stMetricValue"] {
-    color: #00f3ff !important;
-    font-weight: 800 !important;
-    font-family: 'JetBrains Mono', monospace !important;
-    text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
-  }
-  [data-testid="stMetricLabel"] {
-    color: #94a3b8 !important;
-    font-weight: 600 !important;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-  }
+  .hero-banner { position: relative; overflow: hidden; background: linear-gradient(118deg, #10243e 0%, #173d58 58%, #126f70 100%) !important; border-radius: 22px !important; padding: 34px 38px !important; margin-bottom: 20px !important; color: #fff !important; box-shadow: 0 18px 45px rgba(16,36,62,.18) !important; animation: rise-in .55s ease-out both; }
+  .hero-banner::after { content: ''; position: absolute; width: 360px; height: 360px; right: -135px; top: -245px; border: 42px solid rgba(255,255,255,.07); border-radius: 50%; }
+  .hero-banner h1 { position: relative; font-size: clamp(1.8rem, 3vw, 2.45rem) !important; font-weight: 800 !important; letter-spacing: -1.2px; margin: 0 !important; }
+  .hero-banner p { position: relative; max-width: 760px; font-size: .96rem !important; opacity: .82 !important; margin: 10px 0 0 !important; font-weight: 500 !important; }
 
-  /* Neon Gradient Hero Banner */
-  .hero-banner {
-    background: linear-gradient(135deg, rgba(124, 58, 237, 0.85) 0%, rgba(0, 243, 255, 0.7) 50%, rgba(255, 0, 127, 0.8) 100%) !important;
-    border-radius: 18px !important;
-    padding: 32px 36px !important;
-    margin-bottom: 28px !important;
-    color: #ffffff !important;
-    border: 1px solid rgba(255, 255, 255, 0.2) !important;
-    box-shadow: 0 0 35px rgba(0, 243, 255, 0.3), 0 0 60px rgba(124, 58, 237, 0.25) !important;
-    backdrop-filter: blur(16px) !important;
-  }
-  .hero-banner h1 {
-    font-size: 2.2rem !important;
-    font-weight: 800 !important;
-    margin: 0 !important;
-    text-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
-    letter-spacing: -0.5px;
-  }
-  .hero-banner p {
-    font-size: 1.05rem !important;
-    opacity: 0.95 !important;
-    margin: 8px 0 0 !important;
-    font-weight: 500 !important;
-  }
+  [data-testid="stMetric"] { background: rgba(255,255,255,.91) !important; border: 1px solid var(--line) !important; border-radius: 16px !important; padding: 17px !important; min-height: 126px; box-shadow: 0 8px 24px rgba(22,48,76,.055) !important; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; animation: rise-in .45s ease-out both; }
+  [data-testid="stMetric"]:hover { border-color: rgba(13,139,132,.38) !important; box-shadow: 0 12px 28px rgba(22,48,76,.10) !important; transform: translateY(-3px); }
+  [data-testid="stMetricLabel"] { color: var(--muted) !important; font-size: .72rem !important; font-weight: 800 !important; letter-spacing: .08em; text-transform: uppercase; }
+  [data-testid="stMetricValue"] { color: var(--ink) !important; font-family: 'DM Mono', monospace !important; font-weight: 500 !important; font-size: 1.52rem !important; letter-spacing: -.05em; }
+  [data-testid="stMetricDelta"] { font-size: .76rem !important; font-weight: 700 !important; }
 
-  /* Neon Glow Buttons */
-  div.stButton > button {
-    background: linear-gradient(135deg, #00f3ff 0%, #bd00ff 100%) !important;
-    color: #ffffff !important;
-    font-weight: 700 !important;
-    border: none !important;
-    border-radius: 10px !important;
-    padding: 10px 24px !important;
-    box-shadow: 0 0 20px rgba(0, 243, 255, 0.35), 0 0 35px rgba(189, 0, 255, 0.25) !important;
-    transition: all 0.3s ease !important;
-  }
-  div.stButton > button:hover {
-    box-shadow: 0 0 30px rgba(0, 243, 255, 0.6), 0 0 50px rgba(189, 0, 255, 0.4) !important;
-    transform: scale(1.02);
-  }
+  div.stButton > button { background: #0d8b84 !important; color: #fff !important; border: 1px solid #0d8b84 !important; border-radius: 10px !important; padding: .58rem 1rem !important; font-family: 'Manrope', sans-serif !important; font-weight: 800 !important; box-shadow: 0 6px 14px rgba(13,139,132,.18) !important; transition: transform .2s ease, background .2s ease, box-shadow .2s ease !important; }
+  div.stButton > button:hover { background: #086b66 !important; border-color: #086b66 !important; box-shadow: 0 9px 18px rgba(13,139,132,.26) !important; transform: translateY(-1px); }
+  div.stButton > button:focus { box-shadow: 0 0 0 3px rgba(13,139,132,.18) !important; }
+  button[data-testid="stBaseButton-primaryFormSubmit"] { background: #0d8b84 !important; border-color: #0d8b84 !important; color: #fff !important; border-radius: 10px !important; font-family: 'Manrope', sans-serif !important; font-weight: 800 !important; box-shadow: 0 6px 14px rgba(13,139,132,.18) !important; }
+  button[data-testid="stBaseButton-primaryFormSubmit"]:hover { background: #086b66 !important; border-color: #086b66 !important; }
+  [data-testid="stTextInput"] input { background: #fff !important; color: var(--ink) !important; border: 1px solid #dbe4eb !important; border-radius: 10px !important; }
+  [data-testid="stTextInput"] label p { color: var(--muted) !important; font-weight: 700 !important; }
 
-  /* Alert boxes */
-  .alert-box {
-    background: rgba(30, 41, 59, 0.8) !important;
-    border-left: 4px solid #00f3ff !important;
-    border-radius: 10px !important;
-    padding: 14px 18px !important;
-    margin-bottom: 12px !important;
-    font-size: 0.9rem !important;
-    color: #e2e8f0 !important;
-    box-shadow: 0 0 15px rgba(0, 243, 255, 0.15) !important;
-  }
+  [role="tablist"] { gap: 28px; border-bottom: 1px solid var(--line); }
+  [data-testid="stTab"] { color: var(--muted) !important; font-weight: 700 !important; padding: .75rem 0 !important; }
+  [data-testid="stTab"] p { color: inherit !important; }
+  [data-testid="stTab"][aria-selected="true"] { color: var(--teal-dark) !important; }
+  [data-testid="stTab"] .react-aria-SelectionIndicator { background-color: var(--teal) !important; }
+  [data-testid="stDataFrame"], [data-testid="stJson"] { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  [data-testid="stExpander"] { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+  .stProgress > div > div > div > div { background: linear-gradient(90deg, var(--teal), #36aaa2) !important; }
+  .alert-box { background: #fffaf0 !important; border: 1px solid #f1dfb8 !important; border-left: 4px solid var(--gold) !important; border-radius: 12px !important; padding: 14px 18px !important; margin-bottom: 12px !important; color: #5b471f !important; font-size: .9rem !important; box-shadow: 0 5px 16px rgba(127,93,32,.06) !important; }
+  [data-testid="stCaptionContainer"] { color: var(--muted) !important; }
+  .auth-shell { max-width: 940px; margin: 8vh auto 0; }
+  .auth-intro { background: linear-gradient(125deg, #10243e, #126f70); border-radius: 24px; color: white; padding: 46px; box-shadow: 0 20px 50px rgba(16,36,62,.18); }
+  .auth-intro h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -1.5px; margin: 0 0 10px; }
+  .auth-intro p { opacity: .82; line-height: 1.7; max-width: 520px; }
+  .profile-chooser { max-width: 1040px; margin: 8vh auto 0; text-align: center; }
+  .profile-chooser h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -1.4px; margin-bottom: 8px; }
+  .profile-avatar { width: 112px; height: 112px; display: grid; place-items: center; margin: 0 auto 12px; border-radius: 18px; background: linear-gradient(135deg, #1b5264, #0d8b84); color: white; font-size: 2.55rem; font-weight: 800; box-shadow: 0 12px 24px rgba(13,139,132,.18); transition: transform .2s ease; }
+  .profile-avatar.add { background: #f1f5f7; color: #0d8b84; border: 1px dashed #8bbeb9; box-shadow: none; }
+  .profile-avatar:hover { transform: translateY(-3px); }
+  @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 </style>
 """, unsafe_allow_html=True)
 
@@ -170,15 +130,58 @@ setup_environment()
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# FRONT POP-UP DIALOG — USER PROFILE REGISTRATION ACCORDING TO MODEL SCHEMAS
+# ACCOUNT ACCESS & PROFILE MANAGEMENT
 # ══════════════════════════════════════════════════════════════════════════════
-@st.dialog("👤 Register User Profile (Model Requirements)")
+def _start_session(account_id: int, username: str) -> None:
+    st.session_state["account_id"] = account_id
+    st.session_state["account_username"] = username
+    st.session_state.pop("selected_profile_id", None)
+
+
+def render_auth_screen() -> None:
+    st.markdown('<div class="auth-shell">', unsafe_allow_html=True)
+    left, right = st.columns([1.2, 1])
+    with left:
+        st.markdown("""<div class="auth-intro"><h1>Your finances, kept personal.</h1><p>Create a private local account, then add separate profiles for yourself, family members, or different financial plans. Your password is stored only as a secure salted hash.</p></div>""", unsafe_allow_html=True)
+    with right:
+        sign_in, create = st.tabs(["Sign in", "Create account"])
+        with sign_in:
+            with st.form("sign_in_form"):
+                username = st.text_input("Username", key="login_username")
+                password = st.text_input("Password", type="password", key="login_password")
+                if st.form_submit_button("Sign in", type="primary", use_container_width=True):
+                    account = authenticate_account(username, password)
+                    if account:
+                        _start_session(account.id, account.username)
+                        st.rerun()
+                    st.error("Incorrect username or password.")
+        with create:
+            with st.form("create_account_form"):
+                username = st.text_input("Choose a username", key="signup_username")
+                password = st.text_input("Create a password", type="password", key="signup_password", help="Use at least 8 characters.")
+                confirm_password = st.text_input("Confirm password", type="password", key="signup_confirm")
+                if st.form_submit_button("Create secure account", type="primary", use_container_width=True):
+                    if password != confirm_password:
+                        st.error("Passwords do not match.")
+                    else:
+                        try:
+                            account = create_account(username, password)
+                            if account:
+                                _start_session(account.id, account.username)
+                                st.rerun()
+                            st.error("That username is already in use.")
+                        except ValueError as error:
+                            st.error(str(error))
+    st.markdown('</div>', unsafe_allow_html=True)
+
+
+@st.dialog("Create a financial profile")
 def profile_popup_dialog():
-    st.write("Fill in your financial parameters according to `UserProfile` model requirements.")
+    st.caption("Each profile has its own balances, goals, and optimisation plan.")
 
     col1, col2 = st.columns(2)
     with col1:
-        name = st.text_input("Full Name", value="Aditiya Kumar")
+        name = st.text_input("Profile name", value="My Financial Plan")
         risk_profile = st.selectbox("Risk Constraint Profile", ["conservative", "moderate", "aggressive"])
         salary = st.number_input("Monthly Salary Income ($)", min_value=0.0, value=6000.0, step=200.0)
         secondary_inc = st.number_input("Monthly Secondary Income ($)", min_value=0.0, value=1200.0, step=100.0)
@@ -200,7 +203,7 @@ def profile_popup_dialog():
     with g_col3:
         goal_deadline = st.date_input("Deadline Date", value=date(2027, 12, 31))
 
-    if st.button("🚀 Save & Activate Profile", type="primary", use_container_width=True):
+    if st.button("Save profile", type="primary", use_container_width=True):
         new_profile = UserProfile(
             name=name,
             income={"salary": salary, "secondary": secondary_inc} if secondary_inc > 0 else {"salary": salary},
@@ -212,73 +215,52 @@ def profile_popup_dialog():
             goals={goal_name: Goal(target_amount=goal_target, deadline=goal_deadline)},
             risk_constraint=risk_profile,
         )
-        save_user_profile(new_profile)
-        st.session_state["active_custom_profile"] = new_profile
-        st.session_state["selected_persona_name"] = name
-        st.success(f"Profile for '{name}' created and saved to private SQLite DB!")
+        saved_profile = save_user_profile(new_profile, owner_id=st.session_state["account_id"])
+        st.session_state["selected_profile_id"] = saved_profile.id
         st.rerun()
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SIDEBAR — Persona Selector & Profile Input
+# PROFILE CHOOSER — NETFLIX-STYLE ACCOUNT PROFILES
 # ══════════════════════════════════════════════════════════════════════════════
-PERSONA_NAMES = [
-    "Persona A - Debt Heavyweight",
-    "Persona B - Volatile Freelancer",
-    "Aarav - Aggressive Saver",
-]
+if "account_id" not in st.session_state:
+    render_auth_screen()
+    st.stop()
+
+account_id = st.session_state["account_id"]
+account_profiles = list_account_profiles(account_id)
+
+if "selected_profile_id" not in st.session_state:
+    st.markdown('<div class="profile-chooser"><h1>Who is planning today?</h1><p>Choose a profile to continue, or add a new one.</p>', unsafe_allow_html=True)
+    profile_columns = st.columns(4)
+    for index, db_profile in enumerate(account_profiles):
+        with profile_columns[index % 4]:
+            initial = (db_profile.name.strip() or "P")[0].upper()
+            st.markdown(f'<div class="profile-avatar">{initial}</div>', unsafe_allow_html=True)
+            if st.button(db_profile.name, key=f"choose_profile_{db_profile.id}", use_container_width=True):
+                st.session_state["selected_profile_id"] = db_profile.id
+                st.rerun()
+    with profile_columns[len(account_profiles) % 4]:
+        st.markdown('<div class="profile-avatar add">+</div>', unsafe_allow_html=True)
+        if st.button("Add profile", key="add_profile", use_container_width=True):
+            profile_popup_dialog()
+    st.markdown('</div>', unsafe_allow_html=True)
+    st.stop()
+
+profile = get_account_profile(st.session_state["selected_profile_id"], account_id)
+if profile is None:
+    st.session_state.pop("selected_profile_id", None)
+    st.rerun()
 
 with st.sidebar:
-    st.markdown("## Profile Selection")
-
-    if st.button("✨ Open Registration Form (Pop-up)", type="primary", use_container_width=True):
-        profile_popup_dialog()
-
-    st.markdown("---")
-    mode = st.radio("Mode", ["Load existing persona", "Enter custom profile"], index=0)
-
-    if mode == "Load existing persona":
-        if "active_custom_profile" in st.session_state and st.session_state["active_custom_profile"]:
-            profile = st.session_state["active_custom_profile"]
-            st.info(f"Active Profile: **{profile.name}**")
-        else:
-            selected_name = st.selectbox("Select Persona", PERSONA_NAMES)
-            profile: Optional[UserProfile] = get_user_profile(selected_name)
-            if profile is None:
-                st.error(f"Profile '{selected_name}' not found in DB.")
-                st.stop()
-
-    else:
-        st.markdown("### Custom Profile Builder")
-        c_name         = st.text_input("Full Name", value="My Custom Profile")
-        c_salary       = st.number_input("Monthly Salary ($)", min_value=0.0, value=5000.0, step=100.0)
-        c_expenses     = st.number_input("Monthly Expenses ($)", min_value=0.0, value=2500.0, step=100.0)
-        c_savings      = st.number_input("Savings Balance ($)", min_value=0.0, value=8000.0, step=500.0)
-        c_cc_debt      = st.number_input("Credit Card Debt ($)", min_value=0.0, value=3000.0, step=500.0)
-        c_cc_rate      = st.slider("Credit Card APR", 0.05, 0.35, 0.20, 0.01, format="%.0f%%",
-                                   help="Annual interest rate on credit card")
-        c_risk         = st.selectbox("Risk Profile", ["conservative", "moderate", "aggressive"])
-        c_goal_name    = st.text_input("Primary Goal Name", value="emergency_fund")
-        c_goal_target  = st.number_input("Goal Target Amount ($)", min_value=0.0, value=15000.0, step=500.0)
-        c_goal_date    = st.date_input("Goal Deadline", value=date(2027, 12, 31))
-
-        profile = UserProfile(
-            name           = c_name,
-            income         = {"salary": c_salary},
-            expenses       = {"living": c_expenses},
-            assets         = {"savings": c_savings},
-            liabilities    = {"credit_card": c_cc_debt},
-            interest_rates = {"credit_card": c_cc_rate},
-            expected_returns = {"savings": 0.04},
-            goals          = {c_goal_name: Goal(
-                                target_amount=c_goal_target,
-                                deadline=c_goal_date,
-                              )},
-            risk_constraint = c_risk,
-        )
-        if st.button("Save to Private DB"):
-            save_user_profile(profile)
-            st.success(f"Saved '{profile.name}' to local database!")
+    st.markdown(f"## {profile.name}")
+    st.caption(f"Signed in as {st.session_state['account_username']}")
+    if st.button("Switch profile", use_container_width=True):
+        st.session_state.pop("selected_profile_id", None)
+        st.rerun()
+    if st.button("Sign out", use_container_width=True):
+        st.session_state.clear()
+        st.rerun()
 
 
     st.divider()
@@ -340,14 +322,14 @@ per_asset   = calculate_per_asset_projections(active_user, result, months=projec
 # ════════════════════════════════════════════════════════════════
 st.markdown(f"""
 <div class="hero-banner">
-  <h1>💰 Personal Finance Optimiser</h1>
-  <p>5-Branch LP Engine &nbsp;|&nbsp; Profile: <strong>{active_user.name}</strong> &nbsp;|&nbsp; Status: <strong>{result.status}</strong></p>
+  <h1>Personal Finance Optimiser</h1>
+  <p>A clear, balanced route to your next financial milestone &nbsp;|&nbsp; Profile: <strong>{active_user.name}</strong> &nbsp;|&nbsp; Plan status: <strong>{result.status}</strong></p>
 </div>
 """, unsafe_allow_html=True)
 
 col_h1, col_h2 = st.columns([3, 1])
 with col_h1:
-    st.caption("⚡ 5-Branch LP Engine: Solving for Savings, Investments, Debts, Emergency Reserves & Goals")
+    st.caption("Your plan balances savings, investments, debt repayment, emergency reserves, and goals.")
 with col_h2:
     if st.button("👤 Register New User Profile (Pop-up)", type="primary", use_container_width=True):
         profile_popup_dialog()
@@ -422,13 +404,13 @@ with tab1:
             fig_alloc = px.pie(
                 df_alloc, values="Amount", names="Category",
                 title="5-Branch Monthly Surplus Allocation",
-                color_discrete_sequence=["#00f3ff", "#bd00ff", "#00ff9d", "#ff007f", "#ffb800"],
+                color_discrete_sequence=["#0d8b84", "#2f6f9f", "#c99336", "#7b6ba8", "#d06f53"],
                 hole=0.45,
             )
             fig_alloc.update_layout(
-                paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
-                font=dict(color="#f1f5f9", family="Plus Jakarta Sans"),
-                legend=dict(bgcolor="#0d1017"),
+                paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
+                font=dict(color="#10243e", family="Manrope"),
+                legend=dict(bgcolor="rgba(255,255,255,0)", font=dict(color="#61738a")),
             )
             st.plotly_chart(fig_alloc, use_container_width=True)
 
@@ -444,12 +426,12 @@ with tab1:
             df_nw, x="Period", y="Net Worth",
             title="Net Worth: Now vs. Projected",
             color="Period",
-            color_discrete_map={"Current": "#bd00ff", f"In {projection_months} Months": "#00f3ff"},
+            color_discrete_map={"Current": "#7b6ba8", f"In {projection_months} Months": "#0d8b84"},
             text_auto=".3s",
         )
         fig_nw.update_layout(
-            paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
-            font=dict(color="#f1f5f9", family="Plus Jakarta Sans"),
+            paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
+            font=dict(color="#10243e", family="Manrope"),
             showlegend=False,
         )
         st.plotly_chart(fig_nw, use_container_width=True)
@@ -481,19 +463,19 @@ with tab2:
         df_proj, x="Month", y="Net Worth ($)",
         title=f"TVM Net Worth Trajectory — {projection_months} Months",
         markers=True, line_shape="spline",
-        color_discrete_sequence=["#00f3ff"],
+        color_discrete_sequence=["#0d8b84"],
     )
     fig_proj.add_hline(
         y=result.total_assets - result.total_liabilities,
-        line_dash="dot", line_color="#bd00ff",
+        line_dash="dot", line_color="#c99336",
         annotation_text="Current Net Worth",
-        annotation_font_color="#bd00ff",
+        annotation_font_color="#9b7026",
     )
     fig_proj.update_traces(line_width=3, marker_size=8,
-                           fill="tozeroy", fillcolor="rgba(0, 243, 255, 0.12)")
+                           fill="tozeroy", fillcolor="rgba(13, 139, 132, 0.12)")
     fig_proj.update_layout(
-        paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
-        font=dict(color="#f1f5f9", family="Plus Jakarta Sans"),
+        paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
+        font=dict(color="#10243e", family="Manrope"),
         xaxis=dict(tickmode="linear", dtick=1 if projection_months <= 12 else 3),
         yaxis_tickprefix="$",
     )
