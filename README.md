@@ -47,8 +47,23 @@ By leveraging **5-Branch Linear Programming (LP)** via `PuLP`, the engine analyz
 
 ---
 
-### Step 5: 📄 Per-Asset Projected Balances & Executive Financial Advisory Report PDF Exporter
-![Per Asset Projected Balances Table and Executive Advisory Report PDF Download Button](docs/screenshots/05_per_asset_pdf_report.png)
+### Step 5: 📈 Real-Time Market Radar & Live Growth Stock Intelligence
+![Real Time Market Radar Growth Stock Intelligence](docs/screenshots/06_market_radar.jpg)
+
+---
+
+### Step 6: 📊 5-Branch Monthly Surplus Allocation Pie Chart & Net Worth Now vs. Projected
+![5-Branch Monthly Surplus Allocation Pie Chart and Net Worth](docs/screenshots/07_allocation_pie.jpg)
+
+---
+
+### Step 7: 📈 Net Worth Trajectory Comparison
+![Net Worth Trajectory Comparison](docs/screenshots/08_net_worth_comparison.jpg)
+
+---
+
+### Step 8: 📄 Per-Asset Projected Balances Table & Executive Financial Advisory Report PDF Download
+![Per Asset Projected Balances Table and Executive Advisory Report PDF Download Button](docs/screenshots/09_per_asset_balances_pdf.jpg)
 
 ---
 
@@ -62,9 +77,9 @@ By leveraging **5-Branch Linear Programming (LP)** via `PuLP`, the engine analyz
 ### 2. 🔑 Google Security Access Portal
 - **Material Security UI**: Single sign-on card interface with Google branding accents, floating contrast inputs, and instant account registration / guest demo access.
 
-### 3. 📈 Real-Time Market Radar & Fixed Income Intelligence
+### 3. 📈 Real-Time Investment Radar & Market Yield Graphs
 - **Growth Stock Tracker**: Interactive Plotly line charts monitoring top bluechips (`NVDA`, `AAPL`, `RELIANCE.NS`, `TCS.NS`, `MSFT`, `HDFCBANK.NS`) with live ticker metrics, P/E ratios, and LP suitability tags.
-- **Guaranteed Fixed Income Benchmarks**:
+- **Guaranteed Fixed Income Benchmark**:
   - **Public Provident Fund (PPF)**: 15-Year tax-free compounding curve chart (7.10% p.a. guaranteed).
   - **Bank Fixed Deposits (FD)**: Comparative yield bar chart across top banks (SBI, HDFC, ICICI, Axis, Post Office TD).
   - **Sovereign Gold Bonds (SGB) & NPS**: Multi-asset return matrix.
