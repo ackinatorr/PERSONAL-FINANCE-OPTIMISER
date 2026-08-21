@@ -244,9 +244,9 @@ if st.session_state.get("active_custom_profile") is None:
     # Display profile grid
     cols = st.columns(max(len(db_profiles) + 2, 4))
     
-    # 1. Preset Persona Cards if no user profiles exist yet
+    # 1. Preset Profile Cards if no user profiles exist yet
     idx = 0
-    for p_name in ["Persona A - Debt Heavyweight", "Aarav - Aggressive Saver"]:
+    for p_name in ["Person A - Debt Heavyweight", "Aarav - Aggressive Saver"]:
         with cols[idx]:
             p_obj = get_user_profile(p_name)
             if p_obj:

@@ -1,6 +1,6 @@
 [
   {
-    "name": "Persona A - Debt Heavyweight",
+    "name": "Person A - Debt Heavyweight",
     "income": {"salary": 7000.0},
     "expenses": {"fixed": 3000.0, "variable": 1000.0},
     "assets": {"checking": 1500.0},
@@ -11,7 +11,7 @@
     "risk_constraint": "conservative"
   },
   {
-    "name": "Persona B - Volatile Freelancer",
+    "name": "Person B - Volatile Freelancer",
     "income": {"base": 2000.0, "freelance_avg": 3500.0},
     "expenses": {"fixed": 2500.0, "variable": 1500.0},
     "assets": {"savings": 8000.0, "crypto": 2000.0},
