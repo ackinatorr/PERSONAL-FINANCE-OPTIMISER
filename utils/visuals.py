@@ -218,8 +218,8 @@ def plot_goal_progress(results: List[OptimizationResult]):
 
 
 # ── Master Dashboard ─────────────────────────────────────────────────────────
-def show_dashboard(results: List[OptimizationResult]):
-    """Renders all 6 interactive Plotly charts as an HTML dashboard and opens it."""
+def show_dashboard(results: List[OptimizationResult], extra_figs: list = []):
+    """Renders all interactive Plotly charts as an HTML dashboard and opens it."""
     import os
 
     charts = [
@@ -233,10 +233,18 @@ def show_dashboard(results: List[OptimizationResult]):
     ]
 
     # Build full-page HTML with dark theme
-    html_blocks = "\n".join(
+    all_charts_html = "\n".join(
         f'<div class="chart-card">{fig.to_html(full_html=False, include_plotlyjs=False)}</div>'
         for fig in charts
     )
+    scenario_html = ""
+    if extra_figs:
+        scenario_html = '<h2 class="section-title">⚡ Scenario Stress Tests</h2><div class="grid">'
+        scenario_html += "\n".join(
+            f'<div class="chart-card">{fig.to_html(full_html=False, include_plotlyjs=False)}</div>'
+            for fig in extra_figs
+        )
+        scenario_html += "</div>"
 
     alerts_html = ""
     for res in results:
@@ -276,6 +284,11 @@ def show_dashboard(results: List[OptimizationResult]):
   }}
   .alerts-section {{ margin-top: 8px; }}
   .alerts-section h2 {{ font-size: 1.2rem; margin-bottom: 14px; color: #f59e0b; }}
+  .section-title {{
+    font-size: 1.3rem; font-weight: 600; color: #a78bfa;
+    margin: 28px 0 14px; padding-left: 4px;
+    border-left: 4px solid #7c3aed; padding-left: 12px;
+  }}
   .alert-box {{
     background: #1a1d2e; border-left: 4px solid #f59e0b;
     border-radius: 10px; padding: 14px 18px; margin-bottom: 12px;
@@ -291,14 +304,15 @@ def show_dashboard(results: List[OptimizationResult]):
 </head>
 <body>
 <header>
-  <h1>🧮 Personal Finance Optimiser</h1>
-  <p>AI-Powered Optimization Dashboard — Dynamic Allocation & Projection Engine</p>
+  <h1>Personal Finance Optimiser</h1>
+  <p>AI-Powered Optimization Dashboard — Dynamic Allocation, TVM Projection & Scenario Stress Engine</p>
 </header>
 <div class="grid">
-  {html_blocks}
+  {all_charts_html}
 </div>
+{scenario_html}
 <div class="alerts-section">
-  <h2>⚡ AI Alerts & Insights</h2>
+  <h2>AI Alerts & Insights</h2>
   {alerts_html or '<p style="opacity:0.5">No critical alerts for any persona.</p>'}
 </div>
 <footer>Personal Finance Optimiser Engine · Built for Smart Wealth Management</footer>

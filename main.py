@@ -34,6 +34,11 @@ from utils.db_manager import (                             # Private SQLite laye
 )
 from utils.optimizer import run_optimization, run_all      # PuLP LP engine
 from utils.visuals import show_dashboard                   # Plotly dashboard
+from utils.scenarios import (                              # Scenario stress engine
+    run_all_scenarios,
+    plot_scenario_comparison,
+    plot_scenario_plotly,
+)
 
 
 # ── Config ───────────────────────────────────────────────────────────────────
@@ -130,15 +135,52 @@ def stage_lp_engine(profiles: List[UserProfile]) -> List[OptimizationResult]:
 # ═══════════════════════════════════════════════════════════════════════════════
 # STAGE 3 — VISUALISATION
 # ═══════════════════════════════════════════════════════════════════════════════
-def stage_visualisation(results: List[OptimizationResult]):
+def stage_visualisation(results: List[OptimizationResult], extra_figs: list = []):
     """
-    Generates and opens the interactive Plotly dark-mode HTML dashboard
-    with 6 charts: Health Gauges, Allocation Bars, Net Worth Snapshot,
-    12-Month Projection, Risk Matrix, and Goal Progress Donuts.
+    Generates and opens the interactive Plotly dark-mode HTML dashboard.
+    Extra Plotly figures (e.g. scenario charts) are appended as a separate section.
     """
     print("[STAGE 3] Generating Interactive Dashboard")
     print("-" * 50)
-    show_dashboard(results)
+    show_dashboard(results, extra_figs=extra_figs)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# STAGE 4 — SCENARIO STRESS TESTING
+# ═══════════════════════════════════════════════════════════════════
+def stage_scenario_testing(
+    profiles: List[UserProfile],
+    results: List[OptimizationResult],
+):
+    """
+    Runs all financial shock scenarios for each persona:
+      - Interest Rate Hike  (+6% on highest-rate debt)
+      - Income Drop         (-25% all streams)
+      - Expense Shock       (-$5,000 from liquid savings)
+    Generates per-persona seaborn comparison charts saved as PNGs.
+    """
+    print("[STAGE 4] Scenario Stress Testing")
+    print("-" * 50)
+
+    scenario_figs = []                    # Collect Plotly figs for dashboard
+
+    for profile, base_result in zip(profiles, results):
+        print(f"  Running scenarios for: {profile.name}")
+        df = run_all_scenarios(profile, base_result)
+
+        # Console table
+        print(df.to_string(index=False))
+        print()
+
+        # Static seaborn chart (saved as PNG)
+        png_path = f"scenario_{profile.name.split()[0].lower()}.png"
+        plot_scenario_comparison(df, profile.name, output_path=png_path)
+
+        # Plotly chart for embedding in HTML dashboard
+        fig = plot_scenario_plotly(df, profile.name)
+        scenario_figs.append(fig)
+
+    return scenario_figs
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -146,10 +188,14 @@ def stage_visualisation(results: List[OptimizationResult]):
 # ═══════════════════════════════════════════════════════════════════════════════
 def run_pipeline(json_path: str = DATA_FILE):
     """
-    Master pipeline: Data Parsing -> LP Engine -> Visualisation
+    Master pipeline:
+      Stage 1: Data Parsing  -> private SQLite DB
+      Stage 2: LP Engine     -> OptimizationResult list
+      Stage 4: Scenarios     -> Stress test + seaborn PNGs + Plotly charts
+      Stage 3: Visualisation -> Full HTML dashboard (core + scenario charts)
     """
     print("=" * 60)
-    print("   Personal Finance Optimiser — Full Pipeline")
+    print("   Personal Finance Optimiser -- Full Pipeline")
     print("=" * 60)
 
     # Stage 1: Parse & persist data
@@ -161,8 +207,11 @@ def run_pipeline(json_path: str = DATA_FILE):
     # Stage 2: LP optimization
     results = stage_lp_engine(profiles)
 
-    # Stage 3: Dashboard visualisation
-    stage_visualisation(results)
+    # Stage 4: Scenario stress testing (before dashboard)
+    scenario_figs = stage_scenario_testing(profiles, results)
+
+    # Stage 3: Launch dashboard with scenario charts embedded
+    stage_visualisation(results, extra_figs=scenario_figs)
 
     print("[DONE] Pipeline complete.")
 
