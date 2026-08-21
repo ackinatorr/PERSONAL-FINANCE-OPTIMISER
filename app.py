@@ -124,9 +124,59 @@ def setup_environment():
 setup_environment()
 
 
-# ════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════════════
+# FRONT POP-UP DIALOG — USER PROFILE REGISTRATION ACCORDING TO MODEL SCHEMAS
+# ══════════════════════════════════════════════════════════════════════════════
+@st.dialog("👤 Register User Profile (Model Requirements)")
+def profile_popup_dialog():
+    st.write("Fill in your financial parameters according to `UserProfile` model requirements.")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        name = st.text_input("Full Name", value="Aditiya Kumar")
+        risk_profile = st.selectbox("Risk Constraint Profile", ["conservative", "moderate", "aggressive"])
+        salary = st.number_input("Monthly Salary Income ($)", min_value=0.0, value=6000.0, step=200.0)
+        secondary_inc = st.number_input("Monthly Secondary Income ($)", min_value=0.0, value=1200.0, step=100.0)
+        living_exp = st.number_input("Monthly Living Expenses ($)", min_value=0.0, value=2800.0, step=100.0)
+
+    with col2:
+        savings_bal = st.number_input("Cash / Savings Balance ($)", min_value=0.0, value=12000.0, step=500.0)
+        invest_bal = st.number_input("Investments / Stocks Balance ($)", min_value=0.0, value=8000.0, step=500.0)
+        cc_debt = st.number_input("Credit Card Liability ($)", min_value=0.0, value=4000.0, step=500.0)
+        cc_apr = st.slider("Credit Card APR (%)", 0.05, 0.35, 0.18, 0.01, format="%.0f%%")
+        stock_return = st.slider("Investments Return (% p.a.)", 0.01, 0.25, 0.10, 0.01, format="%.0f%%")
+
+    st.markdown("#### Primary Financial Goal Requirement")
+    g_col1, g_col2, g_col3 = st.columns(3)
+    with g_col1:
+        goal_name = st.text_input("Goal Name", value="house_downpayment")
+    with g_col2:
+        goal_target = st.number_input("Target Amount ($)", min_value=0.0, value=30000.0, step=1000.0)
+    with g_col3:
+        goal_deadline = st.date_input("Deadline Date", value=date(2027, 12, 31))
+
+    if st.button("🚀 Save & Activate Profile", type="primary", use_container_width=True):
+        new_profile = UserProfile(
+            name=name,
+            income={"salary": salary, "secondary": secondary_inc} if secondary_inc > 0 else {"salary": salary},
+            expenses={"living": living_exp},
+            assets={"savings": savings_bal, "stocks": invest_bal} if invest_bal > 0 else {"savings": savings_bal},
+            liabilities={"credit_card": cc_debt} if cc_debt > 0 else {},
+            interest_rates={"credit_card": cc_apr} if cc_debt > 0 else {},
+            expected_returns={"stocks": stock_return, "savings": 0.04} if invest_bal > 0 else {"savings": 0.04},
+            goals={goal_name: Goal(target_amount=goal_target, deadline=goal_deadline)},
+            risk_constraint=risk_profile,
+        )
+        save_user_profile(new_profile)
+        st.session_state["active_custom_profile"] = new_profile
+        st.session_state["selected_persona_name"] = name
+        st.success(f"Profile for '{name}' created and saved to private SQLite DB!")
+        st.rerun()
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # SIDEBAR — Persona Selector & Profile Input
-# ════════════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════════════════════════════
 PERSONA_NAMES = [
     "Persona A - Debt Heavyweight",
     "Persona B - Volatile Freelancer",
@@ -135,14 +185,23 @@ PERSONA_NAMES = [
 
 with st.sidebar:
     st.markdown("## Profile Selection")
+
+    if st.button("✨ Open Registration Form (Pop-up)", type="primary", use_container_width=True):
+        profile_popup_dialog()
+
+    st.markdown("---")
     mode = st.radio("Mode", ["Load existing persona", "Enter custom profile"], index=0)
 
     if mode == "Load existing persona":
-        selected_name = st.selectbox("Select Persona", PERSONA_NAMES)
-        profile: Optional[UserProfile] = get_user_profile(selected_name)
-        if profile is None:
-            st.error(f"Profile '{selected_name}' not found in DB.")
-            st.stop()
+        if "active_custom_profile" in st.session_state and st.session_state["active_custom_profile"]:
+            profile = st.session_state["active_custom_profile"]
+            st.info(f"Active Profile: **{profile.name}**")
+        else:
+            selected_name = st.selectbox("Select Persona", PERSONA_NAMES)
+            profile: Optional[UserProfile] = get_user_profile(selected_name)
+            if profile is None:
+                st.error(f"Profile '{selected_name}' not found in DB.")
+                st.stop()
 
     else:
         st.markdown("### Custom Profile Builder")
@@ -175,6 +234,7 @@ with st.sidebar:
         if st.button("Save to Private DB"):
             save_user_profile(profile)
             st.success(f"Saved '{profile.name}' to local database!")
+
 
     st.divider()
     st.markdown("### Dynamic Challenges")
@@ -235,10 +295,18 @@ per_asset   = calculate_per_asset_projections(active_user, result, months=projec
 # ════════════════════════════════════════════════════════════════
 st.markdown(f"""
 <div class="hero-banner">
-  <h1>Personal Finance Optimiser</h1>
+  <h1>💰 Personal Finance Optimiser</h1>
   <p>5-Branch LP Engine &nbsp;|&nbsp; Profile: <strong>{active_user.name}</strong> &nbsp;|&nbsp; Status: <strong>{result.status}</strong></p>
 </div>
 """, unsafe_allow_html=True)
+
+col_h1, col_h2 = st.columns([3, 1])
+with col_h1:
+    st.caption("⚡ 5-Branch LP Engine: Solving for Savings, Investments, Debts, Emergency Reserves & Goals")
+with col_h2:
+    if st.button("👤 Register New User Profile (Pop-up)", type="primary", use_container_width=True):
+        profile_popup_dialog()
+
 
 
 
