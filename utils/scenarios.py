@@ -17,10 +17,6 @@ Scenarios Supported:
 """
 
 import copy
-import seaborn as sns
-import matplotlib
-matplotlib.use("Agg")                     # Non-interactive backend (saves to file)
-import matplotlib.pyplot as plt
 import pandas as pd
 from typing import Dict, Tuple, List
 
@@ -28,6 +24,11 @@ from models.profile import UserProfile
 from models.engine import OptimizationResult
 from utils.optimizer import run_optimization          # LP engine (correct reference)
 from models.projection import calculate_projected_wealth  # TVM projection
+
+
+# Seaborn/Matplotlib are only needed for the static comparison charts and are
+# imported lazily inside plot_scenario_comparison so the core stress-test
+# engine remains importable without the full graphics stack installed.
 
 
 # ── Type alias ───────────────────────────────────────────────────────────────
@@ -179,6 +180,12 @@ def plot_scenario_comparison(
     Renders a seaborn bar chart comparing base vs. stressed net worth
     and saves to file (Agg backend — no display required).
     """
+    import seaborn as sns
+    import matplotlib
+
+    matplotlib.use("Agg")                     # Non-interactive backend (saves to file)
+    import matplotlib.pyplot as plt
+
     fig, axes = plt.subplots(1, 2, figsize=(14, 6))
     fig.patch.set_facecolor("#0f1117")
 

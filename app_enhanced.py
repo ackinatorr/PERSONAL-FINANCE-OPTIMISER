@@ -2,7 +2,9 @@ import streamlit as st
 import plotly.graph_objects as go
 import plotly.express as px
 import pandas as pd
-from engine import UserProfile, optimize_portfolio
+from datetime import date
+from models.profile import UserProfile, Goal
+from utils.optimizer import run_optimization
 import json
 
 # --- PAGE CONFIG WITH CUSTOM THEME ---
@@ -269,7 +271,8 @@ demo_user = UserProfile(
     liabilities={"student_loan": 15000.0},
     interest_rates={"student_loan": 0.06},
     expected_returns={"index_funds": 0.08},
-    goals={"house_fund": 100000.0}
+    goals={"house_fund": Goal(target_amount=100000.0, deadline=date(2030, 12, 31))},
+    risk_constraint="aggressive",
 )
 
 # --- SIDEBAR WITH GLASS EFFECT ---
@@ -295,13 +298,13 @@ with st.sidebar:
     st.markdown("</div>", unsafe_allow_html=True)
 
 # --- ACTIVE USER COPY ---
-active_user = demo_user.copy(deep=True)
+active_user = demo_user.model_copy(deep=True)
 
 if add_goal:
-    active_user.goals["CGPSC_Mains_Prep"] = 2500.0
+    active_user.goals["CGPSC_Mains_Prep"] = Goal(target_amount=2500.0, deadline=date(2026, 6, 1))
 
 # --- RUN OPTIMIZATION ENGINE ---
-result = optimize_portfolio(active_user, unexpected_expense=unexp_amount)
+result = run_optimization(active_user, unexpected_expense=unexp_amount)
 
 # --- MAIN DASHBOARD ---
 st.markdown("<div style='margin: 30px 0;'></div>", unsafe_allow_html=True)
@@ -315,7 +318,7 @@ with col1:
         <div class='floating-label'>Monthly Surplus</div>
         <div class='metric-value'>$%s</div>
     </div>
-    """ % f"{result.adjusted_surplus:,.0f}", unsafe_allow_html=True)
+    """ % f"{result.monthly_surplus:,.0f}", unsafe_allow_html=True)
 
 with col2:
     total_assets = sum(active_user.assets.values()) if active_user.assets else 0
@@ -347,7 +350,7 @@ with col4:
 # Status Section
 st.markdown("<div style='margin: 30px 0;'></div>", unsafe_allow_html=True)
 
-if result.adjusted_surplus > 0:
+if result.monthly_surplus > 0:
     st.markdown(f"""
     <div class='status-success'>
         <h3 style='color: #4facfe; margin-bottom: 10px;'>Engine Status: ACTIVE</h3>
@@ -365,7 +368,7 @@ else:
 st.markdown("<div style='margin: 30px 0;'></div>", unsafe_allow_html=True)
 
 # Charts Section
-if result.adjusted_surplus > 0:
+if result.monthly_surplus > 0:
     tab1, tab2, tab3 = st.tabs(["Capital Allocation", "Income vs Expenses", "Goals Progress"])
     
     with tab1:
@@ -431,11 +434,12 @@ if result.adjusted_surplus > 0:
     with tab3:
         st.markdown("<div class='glass-container'>", unsafe_allow_html=True)
         goals_data = []
-        for goal, target in active_user.goals.items():
+        for goal_name, goal_obj in active_user.goals.items():
+            target = goal_obj.target_amount
             current = 0  # Placeholder
             progress_pct = (current / target * 100) if target > 0 else 0
             goals_data.append({
-                "Goal": goal,
+                "Goal": goal_name,
                 "Target": target,
                 "Progress": min(progress_pct, 100)
             })

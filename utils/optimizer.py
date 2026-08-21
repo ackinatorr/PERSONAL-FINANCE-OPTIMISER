@@ -47,11 +47,31 @@ EMERGENCY_MONTHS = {"conservative": 6, "moderate": 4, "aggressive": 2}
 MIN_DEBT_PAYMENT_RATE = 0.02   # 2% of liability balance minimum per month
 
 
+def _emergency_debt_fallback(user: UserProfile, surplus: float) -> Dict[str, float]:
+    """Allocates whatever surplus remains toward the highest-rate debts.
+
+    Used when the LP has no feasible/meaningful budget (negative surplus or
+    non-optimal solve). Pays minimum 2% minimums first, then any leftover to
+    the highest-interest liability. Never returns negative amounts.
+    """
+    alloc: Dict[str, float] = {}
+    rem = max(0.0, surplus)
+    for debt, _rate in sorted(
+        user.interest_rates.items(), key=lambda item: item[1], reverse=True
+    ):
+        mp = user.liabilities.get(debt, 0.0) * MIN_DEBT_PAYMENT_RATE
+        if rem >= mp:
+            alloc[debt] = round(mp, 2)
+            rem -= mp
+        else:
+            alloc[debt] = round(rem, 2)
+            rem = 0.0
+            break
+    return alloc
+
+
 def optimize_full_profile(user: UserProfile, unexpected_expense: float = 0.0) -> AdvancedOptimizationResult:
-    """
-    Unified 5-Branch LP Engine:
-    Solves for savings, investments, debt repayment, emergency reserves, and long-term goals.
-    """
+    """Unified 5-Branch LP Engine that solves the full financing problem."""
     total_income = sum(user.income.values())
     total_expenses = sum(user.expenses.values())
     surplus = total_income - total_expenses - unexpected_expense
@@ -60,26 +80,13 @@ def optimize_full_profile(user: UserProfile, unexpected_expense: float = 0.0) ->
     min_payments = {d: user.liabilities[d] * MIN_DEBT_PAYMENT_RATE for d in debt_names}
 
     if surplus <= 0:
-        emergency_debt_alloc = {}
-        rem = max(0.0, surplus)
-        sorted_debts = sorted(user.interest_rates.items(), key=lambda item: item[1], reverse=True)
-        for debt, rate in sorted_debts:
-            mp = min_payments.get(debt, 0.0)
-            if rem >= mp:
-                emergency_debt_alloc[debt] = round(mp, 2)
-                rem -= mp
-            else:
-                emergency_debt_alloc[debt] = round(rem, 2)
-                rem = 0.0
-                break
-
         return AdvancedOptimizationResult(
             user_name=user.name,
             adjusted_surplus=surplus,
             allocations={
                 "savings": {},
                 "investments": {},
-                "debts": emergency_debt_alloc,
+                "debts": _emergency_debt_fallback(user, surplus),
                 "emergency": {},
                 "goals": {}
             },
@@ -129,26 +136,13 @@ def optimize_full_profile(user: UserProfile, unexpected_expense: float = 0.0) ->
     solve_status = LpStatus[prob.status]
 
     if solve_status != "Optimal":
-        emergency_debt_alloc = {}
-        rem = max(0.0, surplus)
-        sorted_debts = sorted(user.interest_rates.items(), key=lambda item: item[1], reverse=True)
-        for debt, rate in sorted_debts:
-            mp = min_payments.get(debt, 0.0)
-            if rem >= mp:
-                emergency_debt_alloc[debt] = round(mp, 2)
-                rem -= mp
-            else:
-                emergency_debt_alloc[debt] = round(rem, 2)
-                rem = 0.0
-                break
-
         return AdvancedOptimizationResult(
             user_name=user.name,
             adjusted_surplus=surplus,
             allocations={
                 "savings": {},
                 "investments": {},
-                "debts": emergency_debt_alloc,
+                "debts": _emergency_debt_fallback(user, surplus),
                 "emergency": {},
                 "goals": {}
             },
