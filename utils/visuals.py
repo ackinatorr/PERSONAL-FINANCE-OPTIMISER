@@ -107,24 +107,53 @@ def plot_net_worth(results: List[OptimizationResult]):
     return fig
 
 
-# ── Chart 4: 12-Month Net Worth Projection ──────────────────────────────────
+# ── Chart 4: 12-Month Net Worth Trajectory (TVM Month-by-Month) ─────────────
 def plot_projections(results: List[OptimizationResult]):
     data = []
     for res in results:
-        current_nw = res.total_assets - res.total_liabilities
-        data.append({"Persona": res.user_name.split(" - ")[0], "Period": "Now", "Net Worth": current_nw})
-        data.append({"Persona": res.user_name.split(" - ")[0], "Period": "12 Months",
-                     "Net Worth": res.net_worth_projection_12m})
+        persona_label = res.user_name.split(" - ")[0]
+        for month, nw in res.projection_series.items():
+            data.append({"Month": month, "Net Worth ($)": nw, "Persona": persona_label})
+
     df = pd.DataFrame(data)
     fig = px.line(
-        df, x="Period", y="Net Worth", color="Persona",
-        title="📊 12-Month Net Worth Trajectory",
+        df, x="Month", y="Net Worth ($)", color="Persona",
+        title="📈 12-Month TVM Net Worth Trajectory (Compound Interest)",
         markers=True,
         line_shape="spline",
         color_discrete_sequence=[ACCENT, GREEN, BLUE],
     )
-    fig.update_traces(line_width=3, marker_size=10)
-    fig.update_layout(**BASE_LAYOUT)
+    fig.update_traces(line_width=3, marker_size=8)
+    fig.add_vline(x=12, line_dash="dot", line_color=TEXT, opacity=0.3,
+                  annotation_text="Month 12", annotation_font_color=TEXT)
+    fig.update_layout(**BASE_LAYOUT,
+                      xaxis=dict(tickmode="linear", dtick=1),
+                      yaxis_tickprefix="$")
+    return fig
+
+
+# ── Chart 4b: Per-Asset Projected Balances (Stacked Bar) ────────────────────
+def plot_asset_growth(results: List[OptimizationResult]):
+    data = []
+    for res in results:
+        persona_label = res.user_name.split(" - ")[0]
+        for asset, projected_val in res.per_asset_projections.items():
+            current_val = 0.0
+            # We can't access profile here, just show projected values
+            data.append({
+                "Persona": persona_label,
+                "Asset": asset,
+                "Projected Balance ($)": projected_val,
+            })
+
+    df = pd.DataFrame(data)
+    fig = px.bar(
+        df, x="Persona", y="Projected Balance ($)", color="Asset",
+        title="🏦 Per-Asset Projected Balances After 12 Months (TVM)",
+        text_auto=".3s",
+        color_discrete_sequence=px.colors.qualitative.Pastel,
+    )
+    fig.update_layout(barmode="stack", **BASE_LAYOUT)
     return fig
 
 
@@ -198,6 +227,7 @@ def show_dashboard(results: List[OptimizationResult]):
         plot_allocations(results),
         plot_net_worth(results),
         plot_projections(results),
+        plot_asset_growth(results),
         plot_risk_matrix(results),
         plot_goal_progress(results),
     ]

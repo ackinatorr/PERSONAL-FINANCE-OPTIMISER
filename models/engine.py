@@ -17,10 +17,16 @@ class OptimizationResult(BaseModel):
     debt_allocations: Dict[str, float]       # debt_name -> monthly payment
     asset_allocations: Dict[str, float]      # asset_name -> monthly investment
 
-    # Projected outcomes
+    # Projected outcomes (TVM-accurate)
     months_to_debt_free: Optional[float]
-    net_worth_projection_12m: float
+    net_worth_projection_12m: float          # Projected NW after 12 months (TVM)
     goal_progress_pct: Optional[float]       # % of primary goal achieved in 12 months
+
+    # Month-by-month NW series {0: current, 1: month1, ..., 12: month12}
+    projection_series: Dict[int, float] = {}
+
+    # Per-asset projected balances after 12 months
+    per_asset_projections: Dict[str, float] = {}
 
     # Health indicators
     debt_to_income_ratio: float

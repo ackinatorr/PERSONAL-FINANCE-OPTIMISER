@@ -32,6 +32,11 @@ from pulp import (
 )
 from models.profile import UserProfile
 from models.engine import OptimizationResult
+from models.projection import (
+    calculate_projected_wealth,
+    calculate_projection_series,
+    calculate_per_asset_projections,
+)
 
 # ── Constants ────────────────────────────────────────────────────────────────
 EMERGENCY_MONTHS = {"conservative": 6, "moderate": 4, "aggressive": 2}
@@ -125,35 +130,50 @@ def run_optimization(profile: UserProfile) -> OptimizationResult:
 
     Z = value(prob.objective) or 0.0
 
-    # ── 8. Derived Metrics ───────────────────────────────────────────────────
-    # Months to debt-free based on LP-optimal payments
+    # ── 8. Derived Metrics using TVM Projection Engine ───────────────────────
+    # Build a temporary partial result to pass into projection functions
+    _partial = OptimizationResult(
+        user_name=profile.name,
+        risk_constraint=profile.risk_constraint,
+        total_income=total_income,
+        total_expenses=total_expenses,
+        monthly_surplus=S,
+        total_assets=total_assets,
+        total_liabilities=total_liabilities,
+        emergency_fund_contribution=round(emergency_floor, 2),
+        debt_allocations=debt_allocations,
+        asset_allocations=asset_allocations,
+        months_to_debt_free=None,
+        net_worth_projection_12m=0.0,
+        goal_progress_pct=None,
+        debt_to_income_ratio=0.0,
+        savings_rate_pct=0.0,
+        financial_health_score=0.0,
+        alerts=[],
+    )
+
+    # TVM-accurate 12-month net worth projection
+    net_worth_projection = calculate_projected_wealth(profile, _partial, months=12)
+
+    # Month-by-month series for trajectory charting
+    projection_series = calculate_projection_series(profile, _partial, months=12)
+
+    # Per-asset breakdown after 12 months
+    per_asset_proj = calculate_per_asset_projections(profile, _partial, months=12)
+
+    # Months to debt-free (based on optimal payments)
     total_debt_payments = sum(debt_allocations.values())
     months_to_debt_free: Optional[float] = None
     if total_liabilities > 0 and total_debt_payments > 0:
         months_to_debt_free = round(total_liabilities / total_debt_payments, 1)
 
-    # 12-month net-worth projection
-    avg_asset_return = (
-        sum(asset_returns.get(a, 0) * profile.assets.get(a, 0) for a in asset_names)
-        / (total_assets or 1)
-    )
-    investment_growth_12m = total_assets * avg_asset_return
-    new_investments_12m   = sum(asset_allocations.values()) * 12
-    debt_reduction_12m    = total_debt_payments * 12
-    net_worth_projection  = (
-        total_assets
-        + investment_growth_12m
-        + new_investments_12m
-        - max(0, total_liabilities - debt_reduction_12m)
-    )
-
-    # Goal progress in 12 months
+    # Goal progress using TVM-projected total assets vs goal target
     goal_progress_pct: Optional[float] = None
     if profile.goals:
-        primary_goal   = list(profile.goals.values())[0]
-        total_saved_12 = sum(asset_allocations.values()) * 12 + total_assets
+        primary_goal      = list(profile.goals.values())[0]
+        total_assets_12m  = sum(per_asset_proj.values())
         goal_progress_pct = round(
-            min((total_saved_12 / primary_goal.target_amount) * 100, 100), 1
+            min((total_assets_12m / primary_goal.target_amount) * 100, 100), 1
         )
 
     # DTI and savings rate
@@ -192,8 +212,10 @@ def run_optimization(profile: UserProfile) -> OptimizationResult:
         debt_allocations         = debt_allocations,
         asset_allocations        = asset_allocations,
         months_to_debt_free      = months_to_debt_free,
-        net_worth_projection_12m = round(net_worth_projection, 2),
+        net_worth_projection_12m = net_worth_projection,
         goal_progress_pct        = goal_progress_pct,
+        projection_series        = projection_series,          # TVM month-by-month
+        per_asset_projections    = per_asset_proj,             # TVM per-asset breakdown
         debt_to_income_ratio     = dti,
         savings_rate_pct         = savings_rate,
         financial_health_score   = round(max(0.0, score), 1),
