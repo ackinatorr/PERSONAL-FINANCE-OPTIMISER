@@ -10,7 +10,34 @@ An **AI-driven Linear Programming (LP) Personal Finance & Portfolio Optimization
 
 ---
 
-## 🌟 Key Features
+## 🖼️ High-Resolution UI Showcase
+
+### ⚡ Real-Time Market Intelligence Radar & Asset Yield Graphs
+![Real Time Market Intelligence Radar](docs/screenshots/market_radar.jpg)
+
+---
+
+### 📊 5-Branch Surplus Allocation Pie Chart & Net Worth Comparison
+![5-Branch Surplus Allocation Pie Chart and Net Worth](docs/screenshots/allocation_wealth_pie.jpg)
+
+---
+
+### 📈 Net Worth: Now vs. 12-Month Projected Trajectory
+![Net Worth Now vs Projected Trajectory](docs/screenshots/net_worth_comparison.jpg)
+
+---
+
+### 💰 Per-Asset Projected Balances & Growth Breakdown Table
+![Per Asset Projected Balances Table](docs/screenshots/per_asset_balances.png)
+
+---
+
+### 📄 Executive Financial Advisory Report PDF Download
+![Download Executive Financial Advisory Report PDF Button](docs/screenshots/pdf_report_download.jpg)
+
+---
+
+## 🌟 Key Platform Features
 
 ### 1. 🍿 Netflix-Style "Who's Managing Finance?" Multi-Profile Chooser
 - **Custom Avatars & Personas**: Choose from preset financial profiles (`Person A - Debt Heavyweight`, `Person B - Volatile Freelancer`, `Aarav - Aggressive Saver`) or create custom user profiles.
@@ -48,68 +75,6 @@ An **AI-driven Linear Programming (LP) Personal Finance & Portfolio Optimization
 ### 8. ♿ WCAG 2.1 AA Accessibility & Stylish Typography
 - High-contrast **Outfit** & **Plus Jakarta Sans** Google Fonts.
 - Glowing cyan focus rings (`outline: 3px solid #00f3ff`) for 100% keyboard navigation accessibility (`Tab` / `Enter`).
-
----
-
-## 🖼️ User Interface Screenshots
-
-### 🔑 Initial Google Security Access Portal
-![Google Security Access Portal](docs/screenshots/01_auth_portal.png)
-
----
-
-### 🍿 Netflix-Style "Who's Managing Finance?" Profile Chooser
-![Who's Managing Finance Profile Chooser](docs/screenshots/02_whos_managing_finance.png)
-
----
-
-### 🔒 Security PIN Lock Verification Dialog
-![Profile PIN Security Dialog](docs/screenshots/03_pin_security_dialog.png)
-
----
-
-### ⚡ Personal Finance Optimiser — Stylish Outfit Typography Header
-![Editorial Header](docs/screenshots/04_editorial_header.png)
-
----
-
-### ✨ 01 — AI Data Flow Neural Network Particle Animation
-![AI Data Flow Particle Canvas](docs/screenshots/05_ai_data_flow.png)
-
----
-
-### 💳 Glassmorphism Portfolio Metric Cards
-![Glassmorphism Metric Cards](docs/screenshots/06_glass_cards.png)
-
----
-
-### 📈 Real-Time Stock Market Intelligence Radar
-![Real Time Stock Market Radar](docs/screenshots/07_market_radar_stocks.png)
-
----
-
-### 🛡️ Guaranteed Fixed Income Yield Graphs (PPF, FDs, SGB, NPS)
-![Guaranteed Fixed Income PPF and FDs](docs/screenshots/08_fixed_income_ppf_fd.png)
-
----
-
-### 📊 5-Branch Surplus Allocation Pie Chart
-![5-Branch Allocation Pie Chart](docs/screenshots/09_allocation_pie.png)
-
----
-
-### 📈 TVM Month-by-Month Net Worth Trajectory
-![TVM Net Worth Trajectory](docs/screenshots/10_tvm_trajectory.png)
-
----
-
-### ⚡ Scenario Stress Testing (Rate Hike, Income Drop, Expense Shock)
-![Financial Shock Stress Testing](docs/screenshots/11_scenario_stress_tests.png)
-
----
-
-### ♿ WCAG 2.1 AA Accessibility & Keyboard Focus Navigation
-![WCAG Accessibility and Keyboard Navigation](docs/screenshots/12_wcag_accessibility.png)
 
 ---
 
@@ -160,7 +125,7 @@ finance_optimiser/
 ├── data/
 │   └── mock_personas.json     # Preset Financial Personas (Person A, Person B, Aarav)
 ├── docs/
-│   └── screenshots/           # Gallery of UI Screenshots
+│   └── screenshots/           # Gallery of Latest UI Screenshots
 ├── models/
 │   ├── database.py            # SQLite Database Schemas (AccountDB, UserProfileDB)
 │   ├── engine.py              # OptimizationResult Data Classes
