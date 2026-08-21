@@ -385,8 +385,8 @@ if profile is not None:
 
     st.markdown(f"""
     <div style="padding: 10px 0 20px;">
-      <div class="eyebrow">PERSONAL FINANCE OPTIMISER • ACTIVE PROFILE: {active_user.name.upper()}</div>
-      <h1 class="display-heading" style="font-size: 44px !important; margin-bottom: 8px !important;">Strategic Portfolio Intelligence</h1>
+      <div class="eyebrow">5-BRANCH LP ENGINE • ACTIVE PROFILE: {active_user.name.upper()}</div>
+      <h1 class="display-heading" style="font-size: 48px !important; margin-bottom: 8px !important;">⚡ Personal Finance Optimiser</h1>
       <p class="p" style="font-size: 16px !important; color: #cbd5e1 !important;">Linear Programming engine optimizing cash flow, high-rate debt clearance, growth investments, and goal deadlines.</p>
     </div>
     """, unsafe_allow_html=True)
