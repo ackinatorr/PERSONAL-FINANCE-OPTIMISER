@@ -10,29 +10,60 @@ An **AI-driven Linear Programming (LP) Personal Finance & Portfolio Optimization
 
 ---
 
-## 🖼️ High-Resolution UI Showcase
+## 🖼️ Complete UI Screenshots Showcase
 
-### ⚡ Real-Time Market Intelligence Radar & Asset Yield Graphs
-![Real Time Market Intelligence Radar](docs/screenshots/market_radar.jpg)
-
----
-
-### 📊 5-Branch Surplus Allocation Pie Chart & Net Worth Comparison
-![5-Branch Surplus Allocation Pie Chart and Net Worth](docs/screenshots/allocation_wealth_pie.jpg)
+### 1. 🔑 Initial Google Security Access Portal
+![Google Security Access Portal](docs/screenshots/01_auth_portal.png)
 
 ---
 
-### 📈 Net Worth: Now vs. 12-Month Projected Trajectory
+### 2. 🍿 Netflix-Style "Who's Managing Finance?" Multi-Profile Chooser
+![Who's Managing Finance Profile Chooser](docs/screenshots/02_whos_managing_finance.png)
+
+---
+
+### 3. 🔒 Profile PIN Security Lock Dialog
+![Profile Security PIN Dialog Modal](docs/screenshots/03_pin_security_dialog.png)
+
+---
+
+### 4. ➕ Create New Financial Profile Modal (Income, Expenses, PIN & Goals)
+![Create New Profile Modal Top](docs/screenshots/create_profile_modal_top.jpg)
+![Create New Profile Modal Goal Requirements](docs/screenshots/create_profile_modal_bottom.jpg)
+
+---
+
+### 5. ⚡ Main Dashboard & 01 — AI Data Flow Particle Canvas
+![Main Dashboard and AI Data Flow Particle Canvas](docs/screenshots/ai_data_flow_canvas.jpg)
+
+---
+
+### 6. 💳 Glassmorphism Portfolio Cards & Active Profile Controls
+![Main Dashboard Glass Cards](docs/screenshots/main_dashboard_glass_cards.jpg)
+
+---
+
+### 7. 📈 Real-Time Market Radar & Asset Yield Graphs
+![Real Time Stock Market Radar](docs/screenshots/market_radar.jpg)
+
+---
+
+### 8. 📊 5-Branch Surplus Allocation Pie Chart & Net Worth Trajectory
+![5-Branch Allocation Pie Chart and Net Worth](docs/screenshots/allocation_wealth_pie.jpg)
+
+---
+
+### 9. 📈 Net Worth: Current vs. Projected Bar Chart
 ![Net Worth Now vs Projected Trajectory](docs/screenshots/net_worth_comparison.jpg)
 
 ---
 
-### 💰 Per-Asset Projected Balances & Growth Breakdown Table
+### 10. 💰 Per-Asset Projected Balances Table
 ![Per Asset Projected Balances Table](docs/screenshots/per_asset_balances.png)
 
 ---
 
-### 📄 Executive Financial Advisory Report PDF Download
+### 11. 📄 Executive Financial Advisory Report PDF Download
 ![Download Executive Financial Advisory Report PDF Button](docs/screenshots/pdf_report_download.jpg)
 
 ---
@@ -121,11 +152,11 @@ Access the application live in your web browser at **`http://localhost:8501`**.
 finance_optimiser/
 ├── app.py                     # Main Streamlit Application & Routing Engine
 ├── requirements.txt           # Dependency Manifest (Streamlit, PuLP, Plotly, FPDF)
-├── README.md                  # Project Documentation & Screenshots Showcase
+├── README.md                  # Comprehensive Documentation & Screenshots Showcase
 ├── data/
 │   └── mock_personas.json     # Preset Financial Personas (Person A, Person B, Aarav)
 ├── docs/
-│   └── screenshots/           # Gallery of Latest UI Screenshots
+│   └── screenshots/           # Gallery of High-Resolution UI Screenshots
 ├── models/
 │   ├── database.py            # SQLite Database Schemas (AccountDB, UserProfileDB)
 │   ├── engine.py              # OptimizationResult Data Classes
