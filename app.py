@@ -41,8 +41,11 @@ from utils.scenarios import (
 from utils.pdf_generator import generate_allocation_pdf
 from utils.ai_data_flow import render_ai_data_flow
 
-# New UI theme & components
+# New UI theme, market radar & components
 from utils.ui_theme import apply_theme
+from utils.ui_components import render_hero
+from utils.ui_cards import render_glass_cards
+from utils.market_radar import render_market_radar
 from utils.ui_components import render_hero
 from utils.ui_cards import render_glass_cards
 from utils.scroll_effects import inject_scroll_effects
@@ -401,11 +404,205 @@ if profile is not None:
         height=320,
     )
 
-    col_h1, col_h2 = st.columns([3, 1])
-    with col_h1:
-        st.caption("⚡ 5-Branch LP Engine: Solving for Savings, Investments, Debts, Emergency Reserves & Goals")
-    with col_h2:
-        if st.button("👤 Register New User Profile (Pop-up)", type="primary", use_container_width=True):
-            profile_popup_dialog()
+    # TOP KPI STRIP
+    k1, k2, k3, k4, k5 = st.columns(5)
+    health_status = "Excellent" if result.financial_health_score >= 70 else ("Good" if result.financial_health_score >= 40 else "Fair")
 
-# (rest of file unchanged — tabs, charts, export, etc.)
+    k1.metric("Monthly Surplus",      f"${result.monthly_surplus:,.0f}")
+    k2.metric("Financial Health",     f"{health_status} ({result.financial_health_score}/100)")
+    k3.metric(f"Net Worth ({projection_months}M)", f"${calculate_projected_wealth(active_user, result, months=projection_months):,.0f}")
+    k4.metric("Debt-to-Income",       f"{result.debt_to_income_ratio}%",
+              delta=f"{'Below' if result.debt_to_income_ratio <= 36 else 'Above'} safe 36%",
+              delta_color="normal" if result.debt_to_income_ratio <= 36 else "inverse")
+    k5.metric("Savings Rate",         f"{result.savings_rate_pct}%",
+              delta=f"{'Above' if result.savings_rate_pct >= 20 else 'Below'} 20% target",
+              delta_color="normal" if result.savings_rate_pct >= 20 else "inverse")
+
+    st.divider()
+
+    # REAL-TIME MARKET RADAR & ASSET YIELD GRAPHS
+    render_market_radar()
+
+    st.divider()
+
+    # TABS
+    tab1, tab2, tab3 = st.tabs([
+        "📊 Allocation & Wealth",
+        "📈 Projections",
+        "⚡ Scenario Stress Tests",
+    ])
+
+    # ─── TAB 1: Allocation & Wealth ───────────────────────────────────────────────
+    with tab1:
+        col_a, col_b = st.columns(2)
+
+        # 5-Branch Monthly Allocation Breakdown
+        with col_a:
+            alloc_data = []
+            if result.allocations:
+                for item, amt in result.allocations.get("emergency", {}).items():
+                    if amt > 0: alloc_data.append({"Category": f"Emergency: {item}", "Amount": amt})
+                for item, amt in result.allocations.get("savings", {}).items():
+                    if amt > 0: alloc_data.append({"Category": f"Savings: {item}", "Amount": amt})
+                for item, amt in result.allocations.get("investments", {}).items():
+                    if amt > 0: alloc_data.append({"Category": f"Invest: {item}", "Amount": amt})
+                for item, amt in result.allocations.get("debts", {}).items():
+                    if amt > 0: alloc_data.append({"Category": f"Debt: {item}", "Amount": amt})
+                for item, amt in result.allocations.get("goals", {}).items():
+                    if amt > 0: alloc_data.append({"Category": f"Goal: {item}", "Amount": amt})
+            else:
+                if result.emergency_fund_contribution > 0:
+                    alloc_data.append({"Category": "Emergency Reserve", "Amount": result.emergency_fund_contribution})
+                for asset, amt in result.asset_allocations.items():
+                    if amt > 0: alloc_data.append({"Category": f"Invest: {asset}", "Amount": amt})
+                for debt, amt in result.debt_allocations.items():
+                    if amt > 0: alloc_data.append({"Category": f"Debt: {debt}", "Amount": amt})
+
+            if alloc_data:
+                df_alloc = pd.DataFrame(alloc_data)
+                fig_alloc = px.pie(
+                    df_alloc, values="Amount", names="Category",
+                    title="5-Branch Monthly Surplus Allocation",
+                    color_discrete_sequence=["#00f3ff", "#bd00ff", "#00ff9d", "#ff007f", "#ffb800"],
+                    hole=0.45,
+                )
+                fig_alloc.update_layout(
+                    paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+                    font=dict(color="#f1f5f9", family="Manrope"),
+                    legend=dict(bgcolor="rgba(13, 16, 23, 0.8)", font=dict(color="#f1f5f9")),
+                )
+                st.plotly_chart(fig_alloc, use_container_width=True)
+
+        # Net Worth Snapshot
+        with col_b:
+            current_nw = result.total_assets - result.total_liabilities
+            future_nw  = calculate_projected_wealth(active_user, result, months=projection_months)
+            df_nw = pd.DataFrame([
+                {"Period": "Current", "Net Worth": current_nw},
+                {"Period": f"In {projection_months} Months", "Net Worth": future_nw},
+            ])
+            fig_nw = px.bar(
+                df_nw, x="Period", y="Net Worth",
+                title="Net Worth: Now vs. Projected",
+                color="Period",
+                color_discrete_map={"Current": "#bd00ff", f"In {projection_months} Months": "#00f3ff"},
+                text_auto=".3s",
+            )
+            fig_nw.update_layout(
+                paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+                font=dict(color="#f1f5f9", family="Manrope"),
+                showlegend=False,
+                xaxis=dict(tickfont=dict(color="#f1f5f9")),
+                yaxis=dict(tickfont=dict(color="#f1f5f9")),
+            )
+            st.plotly_chart(fig_nw, use_container_width=True)
+
+        # Per-Asset Breakdown Table
+        st.markdown("#### Per-Asset Projected Balances")
+        asset_rows = [
+            {
+                "Asset": a,
+                "Current Balance ($)": active_user.assets.get(a, 0.0),
+                "Expected Return (% p.a.)": f"{active_user.expected_returns.get(a, 0)*100:.1f}%",
+                "Monthly Allocation ($)": result.asset_allocations.get(a, 0.0),
+                f"Projected Balance at {projection_months}M ($)": v,
+            }
+            for a, v in per_asset.items()
+        ]
+        if asset_rows:
+            st.dataframe(pd.DataFrame(asset_rows), use_container_width=True, hide_index=True)
+
+    # ─── TAB 2: Projections ──────────────────────────────────────────────────────
+    with tab2:
+        df_proj = pd.DataFrame([
+            {"Month": m, "Net Worth ($)": nw}
+            for m, nw in proj_series.items()
+        ])
+        fig_proj = px.line(
+            df_proj, x="Month", y="Net Worth ($)",
+            title=f"TVM Net Worth Trajectory — {projection_months} Months",
+            markers=True, line_shape="spline",
+            color_discrete_sequence=["#00f3ff"],
+        )
+        fig_proj.add_hline(
+            y=result.total_assets - result.total_liabilities,
+            line_dash="dot", line_color="#00ff9d",
+            annotation_text="Current Net Worth",
+            annotation_font_color="#00ff9d",
+        )
+        fig_proj.update_traces(line_width=3, marker_size=8, fill="tozeroy", fillcolor="rgba(0, 243, 255, 0.15)")
+        fig_proj.update_layout(
+            paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+            font=dict(color="#f1f5f9", family="Manrope"),
+            xaxis=dict(tickmode="linear", dtick=1 if projection_months <= 12 else 3, gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
+            yaxis=dict(gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
+            yaxis_tickprefix="$",
+        )
+        st.plotly_chart(fig_proj, use_container_width=True)
+
+        if active_user.goals:
+            st.markdown("#### Primary Goal Progress")
+            primary_goal_name = list(active_user.goals.keys())[0]
+            primary_goal      = list(active_user.goals.values())[0]
+            pct = result.goal_progress_pct or 0.0
+            st.progress(min(pct / 100, 1.0), text=f"**{primary_goal_name}** — ${primary_goal.target_amount:,.0f} by {primary_goal.deadline} — {pct}% on track")
+
+    # ─── TAB 3: Scenario Stress Tests ─────────────────────────────────────────────
+    with tab3:
+        st.markdown("### Financial Shock Scenarios")
+        st.caption("Each scenario deep-copies your profile — live data is never mutated.")
+
+        base_nw = calculate_projected_wealth(active_user, result, months=12)
+        hi_debts = [d for d, r in active_user.interest_rates.items() if r >= 0.08]
+        if hi_debts:
+            target_debt  = hi_debts[0]
+            new_rate     = active_user.interest_rates[target_debt] + (rate_hike_pct / 100)
+            _, hike_nw   = simulate_rate_hike(active_user, target_debt, new_rate)
+
+        _, drop_nw = simulate_income_drop(active_user, drop_pct=income_drop_pct / 100)
+        _, shock_nw = simulate_expense_shock(active_user, shock_amount=expense_shock_amt)
+
+        sc_rows = [{"Scenario": "Base (Optimised)", "Net Worth 12M ($)": base_nw}]
+        if hi_debts:
+            sc_rows.append({"Scenario": f"Rate Hike +{rate_hike_pct}% on '{target_debt}'", "Net Worth 12M ($)": hike_nw})
+        sc_rows.append({"Scenario": f"Income Drop -{income_drop_pct}%", "Net Worth 12M ($)": drop_nw})
+        sc_rows.append({"Scenario": f"Expense Shock -${expense_shock_amt:,.0f}", "Net Worth 12M ($)": shock_nw})
+        df_sc = pd.DataFrame(sc_rows)
+
+        colors = ["#00f3ff" if row["Scenario"] == "Base (Optimised)" else "#ff007f" for _, row in df_sc.iterrows()]
+
+        fig_sc = px.bar(
+            df_sc, x="Scenario", y="Net Worth 12M ($)",
+            title="Scenario Impact: 1-Year Net Worth Comparison",
+            text=df_sc["Net Worth 12M ($)"].apply(lambda v: f"${v:,.0f}"),
+            color="Scenario", color_discrete_sequence=colors,
+        )
+        fig_sc.update_traces(textposition="outside", textfont_size=11)
+        fig_sc.update_layout(
+            paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+            font=dict(color="#f1f5f9", family="Manrope"),
+            showlegend=False,
+            xaxis=dict(gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
+            yaxis=dict(gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
+            yaxis_tickprefix="$",
+        )
+        st.plotly_chart(fig_sc, use_container_width=True)
+
+        st.markdown("#### Impact vs. Base")
+        df_sc["Delta vs Base ($)"] = df_sc["Net Worth 12M ($)"] - base_nw
+        df_sc["Impact"] = df_sc["Delta vs Base ($)"].apply(
+            lambda d: "No change" if d == 0 else f"{'Decrease' if d < 0 else 'Increase'} ${abs(d):,.0f}"
+        )
+        st.dataframe(df_sc[["Scenario", "Net Worth 12M ($)", "Impact"]], use_container_width=True, hide_index=True)
+
+    # PDF Report Export
+    st.divider()
+    pdf_bytes = generate_allocation_pdf(active_user, result, months=projection_months)
+    st.download_button(
+        label="📄 Download Executive Financial Advisory Report (PDF)",
+        data=pdf_bytes,
+        file_name=f"Financial_Optimization_Report_{active_user.name}.pdf",
+        mime="application/pdf",
+        type="primary",
+        use_container_width=True,
+    )
