@@ -53,56 +53,227 @@ st.set_page_config(
 # ── Global CSS ──────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
-  html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+  
+  :root {
+    --ink: #f1f5f9;
+    --muted: #94a3b8;
+    --paper: #08090d;
+    --surface: #0d1017;
+    --line: rgba(0, 243, 255, 0.25);
+    --cyan: #00f3ff;
+    --purple: #bd00ff;
+    --emerald: #00ff9d;
+    --pink: #ff007f;
+  }
+
+  html, body, [class*="css"] {
+    font-family: 'Manrope', sans-serif !important;
+    background-color: #08090d !important;
+    color: #f1f5f9 !important;
+  }
 
   /* Main background */
-  [data-testid="stAppViewContainer"] { background: #f8fafc !important; }
+  [data-testid="stAppViewContainer"] {
+    background: radial-gradient(circle at 50% 0%, #121824 0%, #08090d 100%) !important;
+    color: #f1f5f9 !important;
+  }
   
+  [data-testid="stHeader"] {
+    background: rgba(13, 16, 23, 0.85) !important;
+  }
+
+  .block-container {
+    max-width: 1440px;
+    padding-top: 2rem !important;
+    padding-bottom: 3rem !important;
+  }
+
   /* Sidebar */
   section[data-testid="stSidebar"] {
-    background: #e3f2fd !important;
-    border-right: 1px solid #90caf9;
+    background: #0b0e14 !important;
+    border-right: 1px solid rgba(0, 243, 255, 0.25) !important;
+    box-shadow: 5px 0 25px rgba(0, 0, 0, 0.6) !important;
+  }
+  section[data-testid="stSidebar"] * {
+    color: #f1f5f9 !important;
+  }
+  section[data-testid="stSidebar"] [data-baseweb="select"] > div,
+  section[data-testid="stSidebar"] [data-baseweb="input"] > div {
+    background: rgba(15, 23, 42, 0.9) !important;
+    border-color: rgba(0, 243, 255, 0.3) !important;
+    color: #f1f5f9 !important;
+  }
+  section[data-testid="stSidebar"] hr {
+    border-color: rgba(0, 243, 255, 0.15) !important;
   }
 
   /* Metric cards */
   [data-testid="stMetric"] {
-    background: #e3f2fd;
-    border: 1px solid #64b5f6;
-    border-radius: 12px;
-    padding: 16px;
+    background: rgba(15, 23, 42, 0.85) !important;
+    border: 1px solid rgba(0, 243, 255, 0.3) !important;
+    border-radius: 16px !important;
+    padding: 18px !important;
+    min-height: 124px;
+    box-shadow: 0 0 20px rgba(0, 243, 255, 0.12), inset 0 0 15px rgba(0, 243, 255, 0.05) !important;
+    backdrop-filter: blur(12px) !important;
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+  }
+  [data-testid="stMetric"]:hover {
+    border-color: #00f3ff !important;
+    box-shadow: 0 0 30px rgba(0, 243, 255, 0.3) !important;
+    transform: translateY(-3px);
+  }
+  [data-testid="stMetricLabel"] {
+    color: #94a3b8 !important;
+    font-size: 0.74rem !important;
+    font-weight: 800 !important;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  [data-testid="stMetricValue"] {
+    color: #00f3ff !important;
+    font-family: 'DM Mono', monospace !important;
+    font-weight: 700 !important;
+    font-size: 1.55rem !important;
+    letter-spacing: -.05em;
+    text-shadow: 0 0 12px rgba(0, 243, 255, 0.5);
+  }
+  [data-testid="stMetricDelta"] {
+    font-size: .76rem !important;
+    font-weight: 700 !important;
   }
 
   /* Header gradient banner */
   .hero-banner {
-    background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
-    border-radius: 16px;
-    padding: 28px 32px;
-    margin-bottom: 24px;
-    color: white;
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, rgba(124, 58, 237, 0.95) 0%, rgba(0, 243, 255, 0.85) 50%, rgba(255, 0, 127, 0.9) 100%) !important;
+    border-radius: 20px !important;
+    padding: 32px 36px !important;
+    margin-bottom: 20px !important;
+    color: #fff !important;
+    box-shadow: 0 0 35px rgba(0, 243, 255, 0.35), 0 0 60px rgba(124, 58, 237, 0.25) !important;
+    backdrop-filter: blur(16px) !important;
   }
-  .hero-banner h1 { font-size: 1.9rem; font-weight: 700; margin: 0; }
-  .hero-banner p  { font-size: 1rem; opacity: 0.85; margin: 6px 0 0; }
+  .hero-banner h1 {
+    font-size: clamp(1.8rem, 3vw, 2.45rem) !important;
+    font-weight: 800 !important;
+    margin: 0 !important;
+    text-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
+  }
+  .hero-banner p {
+    font-size: .98rem !important;
+    opacity: .95 !important;
+    margin: 10px 0 0 !important;
+    font-weight: 500 !important;
+  }
+
+  /* Buttons */
+  div.stButton > button, button[data-testid="stBaseButton-primaryFormSubmit"] {
+    background: linear-gradient(135deg, #00f3ff 0%, #bd00ff 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 10px !important;
+    padding: .6rem 1.2rem !important;
+    font-weight: 800 !important;
+    box-shadow: 0 0 20px rgba(0, 243, 255, 0.35), 0 0 35px rgba(189, 0, 255, 0.25) !important;
+    transition: transform .2s ease, box-shadow .2s ease !important;
+  }
+  div.stButton > button:hover, button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
+    box-shadow: 0 0 30px rgba(0, 243, 255, 0.6), 0 0 50px rgba(189, 0, 255, 0.4) !important;
+    transform: translateY(-2px);
+  }
+
+  /* Inputs & Selectboxes */
+  [data-testid="stTextInput"] input, [data-testid="stNumberInput"] input {
+    background: rgba(15, 23, 42, 0.95) !important;
+    color: #f1f5f9 !important;
+    border: 1px solid rgba(0, 243, 255, 0.3) !important;
+    border-radius: 10px !important;
+  }
+  [data-testid="stTextInput"] label p, [data-testid="stNumberInput"] label p, [data-testid="stSlider"] label p {
+    color: #94a3b8 !important;
+    font-weight: 700 !important;
+  }
+
+  /* Dropdown & Popovers */
+  [data-baseweb="popover"], [data-baseweb="menu"] {
+    background: #0d1017 !important;
+    border: 1px solid rgba(0, 243, 255, 0.3) !important;
+    color: #f1f5f9 !important;
+  }
+  [data-baseweb="option"] {
+    color: #f1f5f9 !important;
+  }
+  [data-baseweb="option"]:hover {
+    background: rgba(0, 243, 255, 0.15) !important;
+  }
+
+  /* Dialogs / Modals (@st.dialog) */
+  div[role="dialog"], [data-testid="stDialog"] {
+    background: #0d1017 !important;
+    border: 1px solid rgba(0, 243, 255, 0.35) !important;
+    border-radius: 18px !important;
+    color: #f1f5f9 !important;
+    box-shadow: 0 0 40px rgba(0, 243, 255, 0.25) !important;
+  }
+  div[role="dialog"] * {
+    color: #f1f5f9 !important;
+  }
+
+  /* Tabs */
+  [role="tablist"] {
+    gap: 28px;
+    border-bottom: 1px solid rgba(0, 243, 255, 0.2);
+  }
+  [data-testid="stTab"] {
+    color: #94a3b8 !important;
+    font-weight: 700 !important;
+    padding: .75rem 0 !important;
+  }
+  [data-testid="stTab"] p {
+    color: inherit !important;
+  }
+  [data-testid="stTab"][aria-selected="true"] {
+    color: #00f3ff !important;
+    text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+  }
+  [data-testid="stTab"] .react-aria-SelectionIndicator {
+    background-color: #00f3ff !important;
+    box-shadow: 0 0 12px #00f3ff;
+  }
+
+  /* Dataframes & Expanders */
+  [data-testid="stDataFrame"], [data-testid="stJson"], [data-testid="stExpander"] {
+    background: #0d1017 !important;
+    border: 1px solid rgba(0, 243, 255, 0.25) !important;
+    border-radius: 14px !important;
+    overflow: hidden;
+    color: #f1f5f9 !important;
+  }
+
+  /* Progress Bar */
+  .stProgress > div > div > div > div {
+    background: linear-gradient(90deg, #00f3ff, #bd00ff) !important;
+    box-shadow: 0 0 12px rgba(0, 243, 255, 0.5);
+  }
 
   /* Alert boxes */
   .alert-box {
-    background: #dbeafe;
-    border-left: 4px solid #1e40af;
-    border-radius: 10px;
-    padding: 14px 18px;
-    margin-bottom: 10px;
-    font-size: 0.88rem;
-    color: #1e40af;
+    background: rgba(15, 23, 42, 0.95) !important;
+    border: 1px solid rgba(0, 243, 255, 0.35) !important;
+    border-left: 4px solid #00f3ff !important;
+    border-radius: 12px !important;
+    padding: 14px 18px !important;
+    margin-bottom: 12px !important;
+    color: #f1f5f9 !important;
+    font-size: 0.92rem !important;
+    font-weight: 500 !important;
+    box-shadow: 0 0 20px rgba(0, 243, 255, 0.15) !important;
   }
-
-  /* Score pill */
-  .score-pill {
-    display: inline-block;
-    padding: 4px 14px;
-    border-radius: 999px;
-    font-weight: 600;
-    font-size: 0.85rem;
+  [data-testid="stCaptionContainer"] {
+    color: #94a3b8 !important;
   }
 </style>
 """, unsafe_allow_html=True)
@@ -380,13 +551,13 @@ with tab1:
             fig_alloc = px.pie(
                 df_alloc, values="Amount", names="Category",
                 title="5-Branch Monthly Surplus Allocation",
-                color_discrete_sequence=["#1e40af", "#2563eb", "#3b82f6", "#60a5fa", "#93c5fd"],
+                color_discrete_sequence=["#00f3ff", "#bd00ff", "#00ff9d", "#ff007f", "#ffb800"],
                 hole=0.45,
             )
             fig_alloc.update_layout(
-                paper_bgcolor="#f8fafc", plot_bgcolor="#ffffff",
-                font=dict(color="#1e293b", family="Inter"),
-                legend=dict(bgcolor="#ffffff"),
+                paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+                font=dict(color="#f1f5f9", family="Manrope"),
+                legend=dict(bgcolor="rgba(13, 16, 23, 0.8)", font=dict(color="#f1f5f9")),
             )
             st.plotly_chart(fig_alloc, use_container_width=True)
 
@@ -402,13 +573,15 @@ with tab1:
             df_nw, x="Period", y="Net Worth",
             title="Net Worth: Now vs. Projected",
             color="Period",
-            color_discrete_map={"Current": "#3b82f6", f"In {projection_months} Months": "#0ea5e9"},
+            color_discrete_map={"Current": "#bd00ff", f"In {projection_months} Months": "#00f3ff"},
             text_auto=".3s",
         )
         fig_nw.update_layout(
-            paper_bgcolor="#f8fafc", plot_bgcolor="#ffffff",
-            font=dict(color="#1e293b", family="Inter"),
+            paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+            font=dict(color="#f1f5f9", family="Manrope"),
             showlegend=False,
+            xaxis=dict(tickfont=dict(color="#f1f5f9")),
+            yaxis=dict(tickfont=dict(color="#f1f5f9")),
         )
         st.plotly_chart(fig_nw, use_container_width=True)
 
@@ -439,20 +612,21 @@ with tab2:
         df_proj, x="Month", y="Net Worth ($)",
         title=f"TVM Net Worth Trajectory — {projection_months} Months",
         markers=True, line_shape="spline",
-        color_discrete_sequence=["#1e40af"],
+        color_discrete_sequence=["#00f3ff"],
     )
     fig_proj.add_hline(
         y=result.total_assets - result.total_liabilities,
-        line_dash="dot", line_color="#64b5f6",
+        line_dash="dot", line_color="#00ff9d",
         annotation_text="Current Net Worth",
-        annotation_font_color="#1e40af",
+        annotation_font_color="#00ff9d",
     )
     fig_proj.update_traces(line_width=3, marker_size=8,
-                           fill="tozeroy", fillcolor="rgba(59, 130, 246, 0.1)")
+                           fill="tozeroy", fillcolor="rgba(0, 243, 255, 0.15)")
     fig_proj.update_layout(
-        paper_bgcolor="#f8fafc", plot_bgcolor="#ffffff",
-        font=dict(color="#1e293b", family="Inter"),
-        xaxis=dict(tickmode="linear", dtick=1 if projection_months <= 12 else 3),
+        paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+        font=dict(color="#f1f5f9", family="Manrope"),
+        xaxis=dict(tickmode="linear", dtick=1 if projection_months <= 12 else 3, gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
+        yaxis=dict(gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
         yaxis_tickprefix="$",
     )
     st.plotly_chart(fig_proj, use_container_width=True)
@@ -498,7 +672,7 @@ with tab3:
     sc_rows.append({"Scenario": f"Expense Shock -${expense_shock_amt:,.0f}", "Net Worth 12M ($)": shock_nw})
     df_sc = pd.DataFrame(sc_rows)
 
-    colors = ["#0ea5e9" if row["Scenario"] == "Base (Optimised)" else "#f87171"
+    colors = ["#00f3ff" if row["Scenario"] == "Base (Optimised)" else "#ff007f"
               for _, row in df_sc.iterrows()]
 
     fig_sc = px.bar(
@@ -510,9 +684,11 @@ with tab3:
     )
     fig_sc.update_traces(textposition="outside", textfont_size=11)
     fig_sc.update_layout(
-        paper_bgcolor="#f8fafc", plot_bgcolor="#ffffff",
-        font=dict(color="#1e293b", family="Inter"),
+        paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+        font=dict(color="#f1f5f9", family="Manrope"),
         showlegend=False,
+        xaxis=dict(gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
+        yaxis=dict(gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
         yaxis_tickprefix="$",
     )
     st.plotly_chart(fig_sc, use_container_width=True)
