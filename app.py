@@ -1,0 +1,451 @@
+"""
+app.py — Personal Finance Optimiser | Streamlit Dashboard
+===========================================================
+
+Pipeline wired into Streamlit:
+  1. DATA LAYER    : Load personas from private SQLite DB (db_manager)
+                     OR let user upload / manually enter a new profile
+  2. LP ENGINE     : Run PuLP optimization on selected profile
+  3. TVM PROJECTION: Month-by-month compound interest wealth forecast
+  4. SCENARIO ENGINE: Rate Hike / Income Drop / Expense Shock stress tests
+  5. VISUALISATION : Interactive Plotly charts rendered in Streamlit tabs
+
+Run with:
+    streamlit run app.py
+"""
+
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+from datetime import date, datetime
+from typing import Optional
+
+# ── Internal modules ─────────────────────────────────────────────────────────
+from models.profile import UserProfile, Goal
+from models.engine import OptimizationResult
+from utils.db_manager import init_db, seed_db_from_json, get_user_profile, save_user_profile
+from utils.optimizer import run_optimization
+from models.projection import (
+    calculate_projected_wealth,
+    calculate_projection_series,
+    calculate_per_asset_projections,
+)
+from utils.scenarios import (
+    simulate_rate_hike,
+    simulate_income_drop,
+    simulate_expense_shock,
+    run_all_scenarios,
+)
+
+# ── Page Config ───────────────────────────────────────────────────────────────
+st.set_page_config(
+    page_title="Personal Finance Optimiser",
+    page_icon="💰",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# ── Global CSS ────────────────────────────────────────────────────────────────
+st.markdown("""
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+  html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
+
+  /* Sidebar */
+  section[data-testid="stSidebar"] {
+    background: #1a1d2e !important;
+    border-right: 1px solid #2d3748;
+  }
+
+  /* Metric cards */
+  [data-testid="stMetric"] {
+    background: #1a1d2e;
+    border: 1px solid #2d3748;
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  /* Header gradient banner */
+  .hero-banner {
+    background: linear-gradient(135deg, #7c3aed 0%, #3b82f6 100%);
+    border-radius: 16px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    color: white;
+  }
+  .hero-banner h1 { font-size: 1.9rem; font-weight: 700; margin: 0; }
+  .hero-banner p  { font-size: 1rem; opacity: 0.85; margin: 6px 0 0; }
+
+  /* Alert boxes */
+  .alert-box {
+    background: #1a1d2e;
+    border-left: 4px solid #f59e0b;
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+    font-size: 0.88rem;
+    color: #e2e8f0;
+  }
+
+  /* Score pill */
+  .score-pill {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+</style>
+""", unsafe_allow_html=True)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# ENVIRONMENT SETUP — Init DB once per session
+# ══════════════════════════════════════════════════════════════════════════════
+@st.cache_resource(show_spinner="Initialising private database...")
+def setup_environment():
+    """Idempotent: creates tables and seeds DB from JSON if empty."""
+    init_db()
+    seed_db_from_json("data/mock_personas.json")
+    return True
+
+setup_environment()
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# SIDEBAR — Persona Selector & Profile Input
+# ══════════════════════════════════════════════════════════════════════════════
+PERSONA_NAMES = [
+    "Persona A - Debt Heavyweight",
+    "Persona B - Volatile Freelancer",
+    "Aarav - Aggressive Saver",
+]
+
+with st.sidebar:
+    st.markdown("## 👤 Profile Selection")
+    mode = st.radio("Mode", ["Load existing persona", "Enter custom profile"], index=0)
+
+    if mode == "Load existing persona":
+        selected_name = st.selectbox("Select Persona", PERSONA_NAMES)
+        profile: Optional[UserProfile] = get_user_profile(selected_name)
+        if profile is None:
+            st.error(f"Profile '{selected_name}' not found in DB.")
+            st.stop()
+
+    else:
+        st.markdown("### Custom Profile Builder")
+        c_name         = st.text_input("Full Name", value="My Custom Profile")
+        c_salary       = st.number_input("Monthly Salary ($)", min_value=0.0, value=5000.0, step=100.0)
+        c_expenses     = st.number_input("Monthly Expenses ($)", min_value=0.0, value=2500.0, step=100.0)
+        c_savings      = st.number_input("Savings Balance ($)", min_value=0.0, value=8000.0, step=500.0)
+        c_cc_debt      = st.number_input("Credit Card Debt ($)", min_value=0.0, value=3000.0, step=500.0)
+        c_cc_rate      = st.slider("Credit Card APR", 0.05, 0.35, 0.20, 0.01, format="%.0f%%",
+                                   help="Annual interest rate on credit card")
+        c_risk         = st.selectbox("Risk Profile", ["conservative", "moderate", "aggressive"])
+        c_goal_name    = st.text_input("Primary Goal Name", value="emergency_fund")
+        c_goal_target  = st.number_input("Goal Target Amount ($)", min_value=0.0, value=15000.0, step=500.0)
+        c_goal_date    = st.date_input("Goal Deadline", value=date(2027, 12, 31))
+
+        profile = UserProfile(
+            name           = c_name,
+            income         = {"salary": c_salary},
+            expenses       = {"living": c_expenses},
+            assets         = {"savings": c_savings},
+            liabilities    = {"credit_card": c_cc_debt},
+            interest_rates = {"credit_card": c_cc_rate},
+            expected_returns = {"savings": 0.04},
+            goals          = {c_goal_name: Goal(
+                                target_amount=c_goal_target,
+                                deadline=c_goal_date,
+                              )},
+            risk_constraint = c_risk,
+        )
+        if st.button("Save to Private DB"):
+            save_user_profile(profile)
+            st.success(f"Saved '{profile.name}' to local database!")
+
+    st.divider()
+    st.markdown("### Projection Settings")
+    projection_months = st.slider("Projection Months", 6, 36, 12, step=3)
+
+    st.divider()
+    st.markdown("### Scenario Settings")
+    rate_hike_pct  = st.slider("Rate Hike (+%)", 1, 15, 6, 1, help="Additional APR % applied to highest-rate debt")
+    income_drop_pct = st.slider("Income Drop (%)", 5, 50, 25, 5, help="% reduction in all income streams")
+    expense_shock_amt = st.number_input("Expense Shock ($)", min_value=0.0, value=5000.0, step=500.0,
+                                        help="One-time unexpected expense drawn from savings")
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# RUN LP ENGINE + PROJECTION
+# ══════════════════════════════════════════════════════════════════════════════
+@st.cache_data(
+    show_spinner="Running LP optimization...",
+    hash_funcs={UserProfile: lambda p: p.model_dump_json()},
+)
+def run_engine(profile: UserProfile, months: int) -> OptimizationResult:
+    return run_optimization(profile)
+
+
+result = run_engine(profile, projection_months)
+proj_series   = calculate_projection_series(profile, result, months=projection_months)
+per_asset     = calculate_per_asset_projections(profile, result, months=projection_months)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# HERO BANNER
+# ══════════════════════════════════════════════════════════════════════════════
+st.markdown(f"""
+<div class="hero-banner">
+  <h1>💰 Personal Finance Optimiser</h1>
+  <p>LP-Powered Wealth Allocation &amp; Scenario Stress Engine &nbsp;|&nbsp; Profile: <strong>{profile.name}</strong></p>
+</div>
+""", unsafe_allow_html=True)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TOP KPI STRIP
+# ══════════════════════════════════════════════════════════════════════════════
+k1, k2, k3, k4, k5 = st.columns(5)
+
+health_color = "🟢" if result.financial_health_score >= 70 else ("🟡" if result.financial_health_score >= 40 else "🔴")
+
+k1.metric("Monthly Surplus",      f"${result.monthly_surplus:,.0f}")
+k2.metric("Financial Health",     f"{health_color} {result.financial_health_score}/100")
+k3.metric(f"Net Worth ({projection_months}M)", f"${calculate_projected_wealth(profile, result, months=projection_months):,.0f}")
+k4.metric("Debt-to-Income",       f"{result.debt_to_income_ratio}%",
+          delta=f"{'Below' if result.debt_to_income_ratio <= 36 else 'Above'} safe 36%",
+          delta_color="normal" if result.debt_to_income_ratio <= 36 else "inverse")
+k5.metric("Savings Rate",         f"{result.savings_rate_pct}%",
+          delta=f"{'Above' if result.savings_rate_pct >= 20 else 'Below'} 20% target",
+          delta_color="normal" if result.savings_rate_pct >= 20 else "inverse")
+
+st.divider()
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TABS
+# ══════════════════════════════════════════════════════════════════════════════
+tab1, tab2, tab3, tab4 = st.tabs([
+    "📊 Allocation & Wealth",
+    "📈 Projections",
+    "⚡ Scenario Stress Tests",
+    "🗄️ Raw Data",
+])
+
+
+# ─── TAB 1: Allocation & Wealth ───────────────────────────────────────────────
+with tab1:
+    col_a, col_b = st.columns(2)
+
+    # Monthly Allocation Breakdown
+    with col_a:
+        alloc_data = []
+        if result.emergency_fund_contribution > 0:
+            alloc_data.append({"Category": "Emergency Reserve", "Amount": result.emergency_fund_contribution})
+        for asset, amt in result.asset_allocations.items():
+            if amt > 0:
+                alloc_data.append({"Category": f"Invest: {asset}", "Amount": amt})
+        for debt, amt in result.debt_allocations.items():
+            alloc_data.append({"Category": f"Debt: {debt}", "Amount": amt})
+
+        if alloc_data:
+            df_alloc = pd.DataFrame(alloc_data)
+            fig_alloc = px.pie(
+                df_alloc, values="Amount", names="Category",
+                title="Monthly Surplus Allocation",
+                color_discrete_sequence=px.colors.qualitative.Vivid,
+                hole=0.45,
+            )
+            fig_alloc.update_layout(
+                paper_bgcolor="#0f1117", plot_bgcolor="#1a1d2e",
+                font=dict(color="#e2e8f0", family="Inter"),
+                legend=dict(bgcolor="#1a1d2e"),
+            )
+            st.plotly_chart(fig_alloc, use_container_width=True)
+
+    # Net Worth Snapshot
+    with col_b:
+        current_nw = result.total_assets - result.total_liabilities
+        future_nw  = calculate_projected_wealth(profile, result, months=projection_months)
+        df_nw = pd.DataFrame([
+            {"Period": "Current", "Net Worth": current_nw},
+            {"Period": f"In {projection_months} Months", "Net Worth": future_nw},
+        ])
+        fig_nw = px.bar(
+            df_nw, x="Period", y="Net Worth",
+            title="Net Worth: Now vs. Projected",
+            color="Period",
+            color_discrete_map={"Current": "#3b82f6", f"In {projection_months} Months": "#10b981"},
+            text_auto=".3s",
+        )
+        fig_nw.update_layout(
+            paper_bgcolor="#0f1117", plot_bgcolor="#1a1d2e",
+            font=dict(color="#e2e8f0", family="Inter"),
+            showlegend=False,
+        )
+        st.plotly_chart(fig_nw, use_container_width=True)
+
+    # Per-Asset Breakdown Table
+    st.markdown("#### Per-Asset Projected Balances")
+    asset_rows = [
+        {
+            "Asset": a,
+            "Current Balance ($)": profile.assets.get(a, 0.0),
+            "Expected Return (% p.a.)": f"{profile.expected_returns.get(a, 0)*100:.1f}%",
+            "Monthly Allocation ($)": result.asset_allocations.get(a, 0.0),
+            f"Projected Balance at {projection_months}M ($)": v,
+        }
+        for a, v in per_asset.items()
+    ]
+    if asset_rows:
+        st.dataframe(pd.DataFrame(asset_rows), use_container_width=True, hide_index=True)
+
+
+# ─── TAB 2: Projections ────────────────────────────────────────────────────────
+with tab2:
+    # TVM Month-by-Month Net Worth Trajectory
+    df_proj = pd.DataFrame([
+        {"Month": m, "Net Worth ($)": nw}
+        for m, nw in proj_series.items()
+    ])
+    fig_proj = px.line(
+        df_proj, x="Month", y="Net Worth ($)",
+        title=f"TVM Net Worth Trajectory — {projection_months} Months",
+        markers=True, line_shape="spline",
+        color_discrete_sequence=["#7c3aed"],
+    )
+    fig_proj.add_hline(
+        y=result.total_assets - result.total_liabilities,
+        line_dash="dot", line_color="#94a3b8",
+        annotation_text="Current Net Worth",
+        annotation_font_color="#94a3b8",
+    )
+    fig_proj.update_traces(line_width=3, marker_size=8,
+                           fill="tozeroy", fillcolor="rgba(124,58,237,0.08)")
+    fig_proj.update_layout(
+        paper_bgcolor="#0f1117", plot_bgcolor="#1a1d2e",
+        font=dict(color="#e2e8f0", family="Inter"),
+        xaxis=dict(tickmode="linear", dtick=1 if projection_months <= 12 else 3),
+        yaxis_tickprefix="$",
+    )
+    st.plotly_chart(fig_proj, use_container_width=True)
+
+    # Goal Progress
+    if profile.goals:
+        st.markdown("#### Primary Goal Progress")
+        primary_goal_name = list(profile.goals.keys())[0]
+        primary_goal      = list(profile.goals.values())[0]
+        pct = result.goal_progress_pct or 0.0
+        st.progress(min(pct / 100, 1.0), text=f"**{primary_goal_name}** — ${primary_goal.target_amount:,.0f} by {primary_goal.deadline} — {pct}% on track")
+
+
+# ─── TAB 3: Scenario Stress Tests ─────────────────────────────────────────────
+with tab3:
+    st.markdown("### Financial Shock Scenarios")
+    st.caption("Each scenario deep-copies your profile — live data is never mutated.")
+
+    # Run all scenarios
+    scenario_df = run_all_scenarios(profile, result)
+
+    # Override with sidebar settings for custom amounts
+    base_nw = calculate_projected_wealth(profile, result, months=12)
+
+    # Rate Hike scenario (use sidebar rate)
+    hi_debts = [d for d, r in profile.interest_rates.items() if r >= 0.08]
+    if hi_debts:
+        target_debt  = hi_debts[0]
+        new_rate     = profile.interest_rates[target_debt] + (rate_hike_pct / 100)
+        _, hike_nw   = simulate_rate_hike(profile, target_debt, new_rate)
+
+    # Income Drop scenario (use sidebar %)
+    _, drop_nw = simulate_income_drop(profile, drop_pct=income_drop_pct / 100)
+
+    # Expense Shock scenario (use sidebar amount)
+    _, shock_nw = simulate_expense_shock(profile, shock_amount=expense_shock_amt)
+
+    # Build display dataframe from sidebar values
+    sc_rows = [{"Scenario": "Base (Optimised)", "Net Worth 12M ($)": base_nw}]
+    if hi_debts:
+        sc_rows.append({"Scenario": f"Rate Hike +{rate_hike_pct}% on '{target_debt}'", "Net Worth 12M ($)": hike_nw})
+    sc_rows.append({"Scenario": f"Income Drop -{income_drop_pct}%", "Net Worth 12M ($)": drop_nw})
+    sc_rows.append({"Scenario": f"Expense Shock -${expense_shock_amt:,.0f}", "Net Worth 12M ($)": shock_nw})
+    df_sc = pd.DataFrame(sc_rows)
+
+    colors = ["#10b981" if row["Scenario"] == "Base (Optimised)" else "#ef4444"
+              for _, row in df_sc.iterrows()]
+
+    fig_sc = px.bar(
+        df_sc, x="Scenario", y="Net Worth 12M ($)",
+        title="Scenario Impact: 1-Year Net Worth Comparison",
+        text=df_sc["Net Worth 12M ($)"].apply(lambda v: f"${v:,.0f}"),
+        color="Scenario",
+        color_discrete_sequence=colors,
+    )
+    fig_sc.update_traces(textposition="outside", textfont_size=11)
+    fig_sc.update_layout(
+        paper_bgcolor="#0f1117", plot_bgcolor="#1a1d2e",
+        font=dict(color="#e2e8f0", family="Inter"),
+        showlegend=False,
+        yaxis_tickprefix="$",
+    )
+    st.plotly_chart(fig_sc, use_container_width=True)
+
+    # Impact delta table
+    st.markdown("#### Impact vs. Base")
+    df_sc["Delta vs Base ($)"] = df_sc["Net Worth 12M ($)"] - base_nw
+    df_sc["Impact"] = df_sc["Delta vs Base ($)"].apply(
+        lambda d: "✅ No change" if d == 0 else f"{'🔴 -' if d < 0 else '🟢 +'} ${abs(d):,.0f}"
+    )
+    st.dataframe(df_sc[["Scenario", "Net Worth 12M ($)", "Impact"]], use_container_width=True, hide_index=True)
+
+
+# ─── TAB 4: Raw Data ──────────────────────────────────────────────────────────
+with tab4:
+    col_r1, col_r2 = st.columns(2)
+
+    with col_r1:
+        st.markdown("#### Profile")
+        st.json({
+            "name":            profile.name,
+            "risk_constraint": profile.risk_constraint,
+            "income":          profile.income,
+            "expenses":        profile.expenses,
+            "assets":          profile.assets,
+            "liabilities":     profile.liabilities,
+            "interest_rates":  profile.interest_rates,
+            "expected_returns":profile.expected_returns,
+            "goals":           {k: {"target": v.target_amount, "deadline": str(v.deadline)}
+                                for k, v in profile.goals.items()},
+        })
+
+    with col_r2:
+        st.markdown("#### LP Optimization Result")
+        st.json({
+            "monthly_surplus":           result.monthly_surplus,
+            "emergency_fund_contribution": result.emergency_fund_contribution,
+            "debt_allocations":          result.debt_allocations,
+            "asset_allocations":         result.asset_allocations,
+            "net_worth_12m":             result.net_worth_projection_12m,
+            "goal_progress_pct":         result.goal_progress_pct,
+            "months_to_debt_free":       result.months_to_debt_free,
+            "debt_to_income_ratio":      result.debt_to_income_ratio,
+            "savings_rate_pct":          result.savings_rate_pct,
+            "financial_health_score":    result.financial_health_score,
+            "alerts":                    result.alerts,
+        })
+
+    st.markdown("#### Month-by-Month Projection")
+    st.dataframe(
+        pd.DataFrame([{"Month": m, "Net Worth ($)": f"${nw:,.2f}"}
+                      for m, nw in proj_series.items()]),
+        use_container_width=True, hide_index=True,
+    )
+
+# ── Alerts Footer ─────────────────────────────────────────────────────────────
+if result.alerts:
+    st.divider()
+    st.markdown("#### ⚡ AI Alerts & Insights")
+    for alert in result.alerts:
+        st.markdown(f'<div class="alert-box">{alert}</div>', unsafe_allow_html=True)
