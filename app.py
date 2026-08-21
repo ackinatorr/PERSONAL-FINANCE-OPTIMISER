@@ -52,56 +52,101 @@ st.set_page_config(
 # ── Global CSS ──────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
-  html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
+  html, body, [class*="css"] { font-family: 'Plus Jakarta Sans', sans-serif; }
 
-  /* Main background */
-  [data-testid="stAppViewContainer"] { background: #f8fafc !important; }
+  /* App Background */
+  [data-testid="stAppViewContainer"] {
+    background: radial-gradient(circle at 50% 0%, #131722 0%, #08090d 100%) !important;
+    color: #f1f5f9 !important;
+  }
   
   /* Sidebar */
   section[data-testid="stSidebar"] {
-    background: #e3f2fd !important;
-    border-right: 1px solid #90caf9;
+    background: #0d1017 !important;
+    border-right: 1px solid rgba(0, 243, 255, 0.2);
+    box-shadow: 5px 0 25px rgba(0, 0, 0, 0.5);
   }
 
-  /* Metric cards */
+  /* Metric cards with glowing neon borders */
   [data-testid="stMetric"] {
-    background: #e3f2fd;
-    border: 1px solid #64b5f6;
-    border-radius: 12px;
-    padding: 16px;
+    background: rgba(15, 23, 42, 0.75) !important;
+    border: 1px solid rgba(0, 243, 255, 0.3) !important;
+    border-radius: 14px !important;
+    padding: 16px !important;
+    box-shadow: 0 0 20px rgba(0, 243, 255, 0.12), inset 0 0 15px rgba(0, 243, 255, 0.05) !important;
+    backdrop-filter: blur(12px) !important;
+    transition: all 0.3s ease;
+  }
+  [data-testid="stMetric"]:hover {
+    border-color: #00f3ff !important;
+    box-shadow: 0 0 30px rgba(0, 243, 255, 0.3) !important;
+    transform: translateY(-2px);
+  }
+  [data-testid="stMetricValue"] {
+    color: #00f3ff !important;
+    font-weight: 800 !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+  }
+  [data-testid="stMetricLabel"] {
+    color: #94a3b8 !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
   }
 
-  /* Header gradient banner */
+  /* Neon Gradient Hero Banner */
   .hero-banner {
-    background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
-    border-radius: 16px;
-    padding: 28px 32px;
-    margin-bottom: 24px;
-    color: white;
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
+    background: linear-gradient(135deg, rgba(124, 58, 237, 0.85) 0%, rgba(0, 243, 255, 0.7) 50%, rgba(255, 0, 127, 0.8) 100%) !important;
+    border-radius: 18px !important;
+    padding: 32px 36px !important;
+    margin-bottom: 28px !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    box-shadow: 0 0 35px rgba(0, 243, 255, 0.3), 0 0 60px rgba(124, 58, 237, 0.25) !important;
+    backdrop-filter: blur(16px) !important;
   }
-  .hero-banner h1 { font-size: 1.9rem; font-weight: 700; margin: 0; }
-  .hero-banner p  { font-size: 1rem; opacity: 0.85; margin: 6px 0 0; }
+  .hero-banner h1 {
+    font-size: 2.2rem !important;
+    font-weight: 800 !important;
+    margin: 0 !important;
+    text-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
+    letter-spacing: -0.5px;
+  }
+  .hero-banner p {
+    font-size: 1.05rem !important;
+    opacity: 0.95 !important;
+    margin: 8px 0 0 !important;
+    font-weight: 500 !important;
+  }
+
+  /* Neon Glow Buttons */
+  div.stButton > button {
+    background: linear-gradient(135deg, #00f3ff 0%, #bd00ff 100%) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    border: none !important;
+    border-radius: 10px !important;
+    padding: 10px 24px !important;
+    box-shadow: 0 0 20px rgba(0, 243, 255, 0.35), 0 0 35px rgba(189, 0, 255, 0.25) !important;
+    transition: all 0.3s ease !important;
+  }
+  div.stButton > button:hover {
+    box-shadow: 0 0 30px rgba(0, 243, 255, 0.6), 0 0 50px rgba(189, 0, 255, 0.4) !important;
+    transform: scale(1.02);
+  }
 
   /* Alert boxes */
   .alert-box {
-    background: #dbeafe;
-    border-left: 4px solid #1e40af;
-    border-radius: 10px;
-    padding: 14px 18px;
-    margin-bottom: 10px;
-    font-size: 0.88rem;
-    color: #1e40af;
-  }
-
-  /* Score pill */
-  .score-pill {
-    display: inline-block;
-    padding: 4px 14px;
-    border-radius: 999px;
-    font-weight: 600;
-    font-size: 0.85rem;
+    background: rgba(30, 41, 59, 0.8) !important;
+    border-left: 4px solid #00f3ff !important;
+    border-radius: 10px !important;
+    padding: 14px 18px !important;
+    margin-bottom: 12px !important;
+    font-size: 0.9rem !important;
+    color: #e2e8f0 !important;
+    box-shadow: 0 0 15px rgba(0, 243, 255, 0.15) !important;
   }
 </style>
 """, unsafe_allow_html=True)
@@ -377,13 +422,13 @@ with tab1:
             fig_alloc = px.pie(
                 df_alloc, values="Amount", names="Category",
                 title="5-Branch Monthly Surplus Allocation",
-                color_discrete_sequence=["#1e40af", "#2563eb", "#3b82f6", "#60a5fa", "#93c5fd"],
+                color_discrete_sequence=["#00f3ff", "#bd00ff", "#00ff9d", "#ff007f", "#ffb800"],
                 hole=0.45,
             )
             fig_alloc.update_layout(
-                paper_bgcolor="#f8fafc", plot_bgcolor="#ffffff",
-                font=dict(color="#1e293b", family="Inter"),
-                legend=dict(bgcolor="#ffffff"),
+                paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+                font=dict(color="#f1f5f9", family="Plus Jakarta Sans"),
+                legend=dict(bgcolor="#0d1017"),
             )
             st.plotly_chart(fig_alloc, use_container_width=True)
 
@@ -399,12 +444,12 @@ with tab1:
             df_nw, x="Period", y="Net Worth",
             title="Net Worth: Now vs. Projected",
             color="Period",
-            color_discrete_map={"Current": "#3b82f6", f"In {projection_months} Months": "#0ea5e9"},
+            color_discrete_map={"Current": "#bd00ff", f"In {projection_months} Months": "#00f3ff"},
             text_auto=".3s",
         )
         fig_nw.update_layout(
-            paper_bgcolor="#f8fafc", plot_bgcolor="#ffffff",
-            font=dict(color="#1e293b", family="Inter"),
+            paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+            font=dict(color="#f1f5f9", family="Plus Jakarta Sans"),
             showlegend=False,
         )
         st.plotly_chart(fig_nw, use_container_width=True)
@@ -436,19 +481,19 @@ with tab2:
         df_proj, x="Month", y="Net Worth ($)",
         title=f"TVM Net Worth Trajectory — {projection_months} Months",
         markers=True, line_shape="spline",
-        color_discrete_sequence=["#1e40af"],
+        color_discrete_sequence=["#00f3ff"],
     )
     fig_proj.add_hline(
         y=result.total_assets - result.total_liabilities,
-        line_dash="dot", line_color="#64b5f6",
+        line_dash="dot", line_color="#bd00ff",
         annotation_text="Current Net Worth",
-        annotation_font_color="#1e40af",
+        annotation_font_color="#bd00ff",
     )
     fig_proj.update_traces(line_width=3, marker_size=8,
-                           fill="tozeroy", fillcolor="rgba(59, 130, 246, 0.1)")
+                           fill="tozeroy", fillcolor="rgba(0, 243, 255, 0.12)")
     fig_proj.update_layout(
-        paper_bgcolor="#f8fafc", plot_bgcolor="#ffffff",
-        font=dict(color="#1e293b", family="Inter"),
+        paper_bgcolor="#0d1017", plot_bgcolor="#0d1017",
+        font=dict(color="#f1f5f9", family="Plus Jakarta Sans"),
         xaxis=dict(tickmode="linear", dtick=1 if projection_months <= 12 else 3),
         yaxis_tickprefix="$",
     )
