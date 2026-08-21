@@ -172,11 +172,31 @@ with st.sidebar:
             st.success(f"Saved '{profile.name}' to local database!")
 
     st.divider()
+    st.markdown("### ⚡ Dynamic Challenges")
+
+    # Challenge A: Income Cut
+    sim_income_cut = st.checkbox("Trigger Income Cut / Pay Slash")
+    income_cut_pct = st.slider("Income Cut (%)", 5, 50, 20) if sim_income_cut else 0.0
+
+    # Challenge B: Unexpected Expenses
+    sim_expense = st.checkbox("Trigger Unexpected Expense")
+    unexp_amount = st.slider("Expense Amount ($)", 100, 5000, 1500, step=100) if sim_expense else 0.0
+
+    # Challenge C: Debt Interest Rate Surge
+    sim_rate_surge = st.checkbox("Trigger Interest Rate Surge")
+    rate_surge_pct = st.slider("Rate Surge (+%)", 1, 15, 5) if sim_rate_surge else 0.0
+
+    # Challenge D: New Financial Goals
+    sim_new_goal = st.checkbox("Add Sudden Financial Goal")
+    if sim_new_goal:
+        st.info("Added Goal: CGPSC Mains Prep ($2,500)")
+
+    st.divider()
     st.markdown("### Projection Settings")
     projection_months = st.slider("Projection Months", 6, 36, 12, step=3)
 
     st.divider()
-    st.markdown("### Scenario Settings")
+    st.markdown("### Static Stress Tests")
     rate_hike_pct  = st.slider("Rate Hike (+%)", 1, 15, 6, 1, help="Additional APR % applied to highest-rate debt")
     income_drop_pct = st.slider("Income Drop (%)", 5, 50, 25, 5, help="% reduction in all income streams")
     expense_shock_amt = st.number_input("Expense Shock ($)", min_value=0.0, value=5000.0, step=500.0,
@@ -184,15 +204,25 @@ with st.sidebar:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# RUN LP ENGINE + PROJECTION
+# DYNAMIC PROFILE MUTATION & RUN ENGINE
 # ══════════════════════════════════════════════════════════════════════════════
-def run_engine(profile: UserProfile) -> OptimizationResult:
-    return run_optimization(profile)
+active_user = profile.model_copy(deep=True)
 
+if sim_income_cut and income_cut_pct > 0:
+    for k in active_user.income:
+        active_user.income[k] = round(active_user.income[k] * (1.0 - (income_cut_pct / 100.0)), 2)
 
-result      = run_engine(profile)
-proj_series = calculate_projection_series(profile, result, months=projection_months)
-per_asset   = calculate_per_asset_projections(profile, result, months=projection_months)
+if sim_rate_surge and rate_surge_pct > 0:
+    for d in active_user.interest_rates:
+        active_user.interest_rates[d] = round(active_user.interest_rates[d] + (rate_surge_pct / 100.0), 4)
+
+if sim_new_goal:
+    active_user.goals["CGPSC_Mains_Prep"] = Goal(target_amount=2500.0, deadline=date(2026, 6, 1))
+
+adv_result  = optimize_full_profile(active_user, unexpected_expense=unexp_amount)
+result      = run_optimization(active_user, unexpected_expense=unexp_amount)
+proj_series = calculate_projection_series(active_user, result, months=projection_months)
+per_asset   = calculate_per_asset_projections(active_user, result, months=projection_months)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -201,9 +231,10 @@ per_asset   = calculate_per_asset_projections(profile, result, months=projection
 st.markdown(f"""
 <div class="hero-banner">
   <h1>💰 Personal Finance Optimiser</h1>
-  <p>LP-Powered Wealth Allocation &amp; Scenario Stress Engine &nbsp;|&nbsp; Profile: <strong>{profile.name}</strong></p>
+  <p>5-Branch LP Engine &nbsp;|&nbsp; Profile: <strong>{active_user.name}</strong> &nbsp;|&nbsp; Status: <strong>{result.status}</strong></p>
 </div>
 """, unsafe_allow_html=True)
+
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -215,7 +246,7 @@ health_color = "🟢" if result.financial_health_score >= 70 else ("🟡" if res
 
 k1.metric("Monthly Surplus",      f"${result.monthly_surplus:,.0f}")
 k2.metric("Financial Health",     f"{health_color} {result.financial_health_score}/100")
-k3.metric(f"Net Worth ({projection_months}M)", f"${calculate_projected_wealth(profile, result, months=projection_months):,.0f}")
+k3.metric(f"Net Worth ({projection_months}M)", f"${calculate_projected_wealth(active_user, result, months=projection_months):,.0f}")
 k4.metric("Debt-to-Income",       f"{result.debt_to_income_ratio}%",
           delta=f"{'Below' if result.debt_to_income_ratio <= 36 else 'Above'} safe 36%",
           delta_color="normal" if result.debt_to_income_ratio <= 36 else "inverse")

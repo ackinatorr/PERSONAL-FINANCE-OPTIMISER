@@ -172,18 +172,18 @@ def optimize_full_profile(user: UserProfile, unexpected_expense: float = 0.0) ->
     )
 
 
-def run_optimization(profile: UserProfile) -> OptimizationResult:
+def run_optimization(profile: UserProfile, unexpected_expense: float = 0.0) -> OptimizationResult:
     """
     Main optimization entry point:
     Executes the 5-branch unified solver and attaches TVM projections and health scores.
     """
-    advanced_res = optimize_full_profile(profile)
+    advanced_res = optimize_full_profile(profile, unexpected_expense=unexpected_expense)
     allocs = advanced_res.allocations
     status_msg = advanced_res.status
 
     total_income = sum(profile.income.values())
     total_expenses = sum(profile.expenses.values())
-    S = total_income - total_expenses
+    S = advanced_res.adjusted_surplus
 
     total_assets = sum(profile.assets.values())
     total_liabilities = sum(profile.liabilities.values())
