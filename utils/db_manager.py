@@ -26,6 +26,12 @@ def init_db():
         if "currency" not in columns:
             connection.execute("ALTER TABLE userprofiledb ADD COLUMN currency TEXT DEFAULT 'USD'")
             connection.commit()
+        if "pin_code" not in columns:
+            connection.execute("ALTER TABLE userprofiledb ADD COLUMN pin_code TEXT")
+            connection.commit()
+        if "avatar_icon" not in columns:
+            connection.execute("ALTER TABLE userprofiledb ADD COLUMN avatar_icon TEXT DEFAULT '🤵'")
+            connection.commit()
 
 
 def _hash_password(password: str, salt: Optional[bytes] = None) -> str:
@@ -87,7 +93,9 @@ def save_user_profile(profile: UserProfile, owner_id: Optional[int] = None) -> U
                 liabilities=profile.liabilities,
                 interest_rates=profile.interest_rates,
                 expected_returns=profile.expected_returns,
-                risk_constraint=profile.risk_constraint
+                risk_constraint=profile.risk_constraint,
+                pin_code=profile.pin_code,
+                avatar_icon=profile.avatar_icon or "🤵",
             )
             session.add(db_user)
             session.commit()
@@ -102,6 +110,8 @@ def save_user_profile(profile: UserProfile, owner_id: Optional[int] = None) -> U
             db_user.expected_returns = profile.expected_returns
             db_user.risk_constraint = profile.risk_constraint
             db_user.currency = profile.currency
+            db_user.pin_code = profile.pin_code
+            db_user.avatar_icon = profile.avatar_icon or "🤵"
             session.add(db_user)
             session.commit()
         
@@ -154,7 +164,9 @@ def get_user_profile(name: str, owner_id: Optional[int] = None) -> Optional[User
             interest_rates=db_user.interest_rates,
             expected_returns=db_user.expected_returns,
             goals=goals_dict,
-            risk_constraint=db_user.risk_constraint
+            risk_constraint=db_user.risk_constraint,
+            pin_code=db_user.pin_code,
+            avatar_icon=db_user.avatar_icon or "🤵",
         )
 
 
@@ -181,6 +193,8 @@ def get_account_profile(profile_id: int, owner_id: int) -> Optional[UserProfile]
             interest_rates=db_user.interest_rates, expected_returns=db_user.expected_returns,
             goals={g.name: Goal(target_amount=g.target_amount, deadline=g.deadline) for g in db_goals},
             risk_constraint=db_user.risk_constraint,
+            pin_code=db_user.pin_code,
+            avatar_icon=db_user.avatar_icon or "🤵",
         )
 
 def seed_db_from_json(json_path: str = "data/mock_personas.json"):

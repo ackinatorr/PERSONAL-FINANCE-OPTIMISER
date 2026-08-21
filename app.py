@@ -16,7 +16,16 @@ warnings.filterwarnings("ignore")
 # ── Internal modules ────────────────────────────────────────────────────────
 from models.profile import UserProfile, Goal
 from models.engine import OptimizationResult
-from utils.db_manager import init_db, seed_db_from_json, get_user_profile, save_user_profile
+from utils.db_manager import (
+    init_db,
+    seed_db_from_json,
+    get_user_profile,
+    save_user_profile,
+    create_account,
+    authenticate_account,
+    list_account_profiles,
+    get_account_profile,
+)
 from utils.optimizer import run_optimization, optimize_full_profile
 from models.projection import (
     calculate_projected_wealth,
@@ -66,41 +75,49 @@ setup_environment()
 # Initialize scroll effects (Lenis + GSAP ScrollTrigger)
 inject_scroll_effects()
 
-# ════════════════════════════════════════════════════════════════
-# FRONT POP-UP DIALOG — USER PROFILE REGISTRATION ACCORDING TO MODEL SCHEMAS
-# ════════════════════════════════════════════════════════════════
-@st.dialog("👤 Register User Profile (Model Requirements)")
+# ══════════════════════════════════════════════════════════════════════════════
+# PROFILE DIALOGS & PIN SECURITY LOCK
+# ══════════════════════════════════════════════════════════════════════════════
+@st.dialog("👤 Create New Financial Profile")
 def profile_popup_dialog():
-    st.write("Fill in your financial parameters according to `UserProfile` model requirements.")
+    auth_acc = st.session_state.get("authenticated_account", {})
+    owner_id = auth_acc.get("id") if auth_acc and auth_acc.get("id") else None
+
+    st.write("Fill in parameters to create a new profile with optional PIN lock security.")
 
     col1, col2 = st.columns(2)
     with col1:
-        name = st.text_input("Full Name", value="Aditiya Kumar")
+        avatar = st.selectbox("Avatar Icon", ["🤵 Executive", "👩‍💼 Professional", "💼 Entrepreneur", "🚀 Venture", "👑 Wealth Master", "🏼 Saver"])
+        avatar_char = avatar.split()[0]
+        name = st.text_input("Profile Name", value="Personal Plan")
+        currency = st.selectbox("Currency", ["USD ($)", "INR (₹)"])
+        curr_code = "INR" if "INR" in currency else "USD"
+        pin_code = st.text_input("Profile Security PIN (Optional 4 digits)", type="password", max_chars=4, help="Leave blank for no PIN lock")
         risk_profile = st.selectbox("Risk Constraint Profile", ["conservative", "moderate", "aggressive"])
-        salary = st.number_input("Monthly Salary Income ($)", min_value=0.0, value=6000.0, step=200.0)
-        secondary_inc = st.number_input("Monthly Secondary Income ($)", min_value=0.0, value=1200.0, step=100.0)
-        living_exp = st.number_input("Monthly Living Expenses ($)", min_value=0.0, value=2800.0, step=100.0)
 
     with col2:
-        savings_bal = st.number_input("Cash / Savings Balance ($)", min_value=0.0, value=12000.0, step=500.0)
-        invest_bal = st.number_input("Investments / Stocks Balance ($)", min_value=0.0, value=8000.0, step=500.0)
-        cc_debt = st.number_input("Credit Card Liability ($)", min_value=0.0, value=4000.0, step=500.0)
-        cc_apr = st.slider("Credit Card APR (%)", 0.05, 0.35, 0.18, 0.01, format="%.0f%%")
-        stock_return = st.slider("Investments Return (% p.a.)", 0.01, 0.25, 0.10, 0.01, format="%.0f%%")
+        salary = st.number_input("Monthly Income", min_value=0.0, value=6000.0, step=200.0)
+        living_exp = st.number_input("Monthly Expenses", min_value=0.0, value=2800.0, step=100.0)
+        savings_bal = st.number_input("Savings Balance", min_value=0.0, value=12000.0, step=500.0)
+        invest_bal = st.number_input("Investments Balance", min_value=0.0, value=8000.0, step=500.0)
+        cc_debt = st.number_input("Debt Balance", min_value=0.0, value=4000.0, step=500.0)
+        cc_apr = st.slider("Debt APR (%)", 0.05, 0.35, 0.18, 0.01, format="%.0f%%")
+        stock_return = st.slider("Expected Return (% p.a.)", 0.01, 0.25, 0.10, 0.01, format="%.0f%%")
 
     st.markdown("#### Primary Financial Goal Requirement")
     g_col1, g_col2, g_col3 = st.columns(3)
     with g_col1:
         goal_name = st.text_input("Goal Name", value="house_downpayment")
     with g_col2:
-        goal_target = st.number_input("Target Amount ($)", min_value=0.0, value=30000.0, step=1000.0)
+        goal_target = st.number_input("Target Amount", min_value=0.0, value=30000.0, step=1000.0)
     with g_col3:
         goal_deadline = st.date_input("Deadline Date", value=date(2027, 12, 31))
 
     if st.button("🚀 Save & Activate Profile", type="primary", use_container_width=True):
         new_profile = UserProfile(
             name=name,
-            income={"salary": salary, "secondary": secondary_inc} if secondary_inc > 0 else {"salary": salary},
+            currency=curr_code,
+            income={"primary": salary},
             expenses={"living": living_exp},
             assets={"savings": savings_bal, "stocks": invest_bal} if invest_bal > 0 else {"savings": savings_bal},
             liabilities={"credit_card": cc_debt} if cc_debt > 0 else {},
@@ -108,74 +125,189 @@ def profile_popup_dialog():
             expected_returns={"stocks": stock_return, "savings": 0.04} if invest_bal > 0 else {"savings": 0.04},
             goals={goal_name: Goal(target_amount=goal_target, deadline=goal_deadline)},
             risk_constraint=risk_profile,
+            pin_code=pin_code if pin_code and pin_code.strip() else None,
+            avatar_icon=avatar_char,
         )
-        save_user_profile(new_profile)
+        save_user_profile(new_profile, owner_id=owner_id)
         st.session_state["active_custom_profile"] = new_profile
         st.session_state["selected_persona_name"] = name
-        st.success(f"Profile for '{name}' created and saved to private SQLite DB!")
+        st.success(f"Profile '{name}' saved successfully!")
         st.rerun()
 
 
-# ════════════════════════════════════════════════════════════════
-# SIDEBAR — Persona Selector & Profile Input
-# ════════════════════════════════════════════════════════════════
-PERSONA_NAMES = [
-    "Persona A - Debt Heavyweight",
-    "Persona B - Volatile Freelancer",
-    "Aarav - Aggressive Saver",
-]
+@st.dialog("🔒 Enter Profile PIN")
+def pin_verification_dialog(profile_target: UserProfile):
+    st.markdown(f"### {profile_target.avatar_icon} Profile: **{profile_target.name}**")
+    st.write("This profile is locked with security PIN protection.")
+    entered_pin = st.text_input("Enter 4-Digit Security PIN", type="password", max_chars=4, key="verify_pin_input")
+    
+    if st.button("Unlock & Access Profile", type="primary", use_container_width=True):
+        if entered_pin == profile_target.pin_code:
+            st.session_state["active_custom_profile"] = profile_target
+            st.session_state["selected_persona_name"] = profile_target.name
+            st.success(f"Access granted to profile '{profile_target.name}'!")
+            st.rerun()
+        else:
+            st.error("Incorrect PIN. Please try again.")
 
-with st.sidebar:
-    st.markdown("## Profile Selection")
 
-    if st.button("✨ Open Registration Form (Pop-up)", type="primary", use_container_width=True):
-        profile_popup_dialog()
+# ══════════════════════════════════════════════════════════════════════════════
+# INITIAL LOGIN SECURITY CHECK
+# ══════════════════════════════════════════════════════════════════════════════
+if st.session_state.get("authenticated_account") is None:
+    st.markdown("""
+    <div style="text-align:center; padding: 40px 0;">
+      <h1 class="display-heading" style="font-size: 48px !important;">🔒 Personal Finance Optimiser</h1>
+      <p class="p" style="margin: 0 auto;">Sign in or create an account to access multi-profile portfolio optimization.</p>
+    </div>
+    """, unsafe_allow_html=True)
+    
+    col_a, col_b = st.columns([1, 1])
+    with col_a:
+        st.markdown("### 🔑 Sign In to Existing Account")
+        username = st.text_input("Username", key="auth_signin_user")
+        password = st.text_input("Password", type="password", key="auth_signin_pass")
+        if st.button("Sign In to Account", type="primary", use_container_width=True):
+            if not username or not password:
+                st.error("Please enter both username and password.")
+            else:
+                account = authenticate_account(username, password)
+                if account:
+                    st.session_state["authenticated_account"] = {"id": account.id, "username": account.username}
+                    st.session_state["active_custom_profile"] = None
+                    st.success(f"Welcome back, {account.username}!")
+                    st.rerun()
+                else:
+                    st.error("Invalid username or password.")
+
+    with col_b:
+        st.markdown("### ✨ Create New Account")
+        reg_username = st.text_input("New Username", key="auth_reg_user")
+        reg_password = st.text_input("New Password (min 8 chars)", type="password", key="auth_reg_pass")
+        if st.button("Register & Start", type="primary", use_container_width=True):
+            if not reg_username or len(reg_password) < 8:
+                st.error("Username is required and password must be at least 8 characters.")
+            else:
+                try:
+                    account = create_account(reg_username, reg_password)
+                    if account:
+                        st.session_state["authenticated_account"] = {"id": account.id, "username": account.username}
+                        st.session_state["active_custom_profile"] = None
+                        st.success(f"Account '{account.username}' created!")
+                        st.rerun()
+                    else:
+                        st.error("Username already taken.")
+                except Exception as e:
+                    st.error(f"Account creation error: {e}")
 
     st.markdown("---")
-    mode = st.radio("Mode", ["Load existing persona", "Enter custom profile"], index=0)
+    if st.button("🚀 Explore in Guest Demo Mode", use_container_width=True):
+        st.session_state["authenticated_account"] = {"id": 0, "username": "Guest Demo User"}
+        st.rerun()
 
-    if mode == "Load existing persona":
-        if "active_custom_profile" in st.session_state and st.session_state["active_custom_profile"]:
-            profile = st.session_state["active_custom_profile"]
-            st.info(f"Active Profile: **{profile.name}**")
-        else:
-            selected_name = st.selectbox("Select Persona", PERSONA_NAMES)
-            profile: Optional[UserProfile] = get_user_profile(selected_name)
-            if profile is None:
-                st.error(f"Profile '{selected_name}' not found in DB.")
-                st.stop()
+    st.stop()
 
-    else:
-        st.markdown("### Custom Profile Builder")
-        c_name         = st.text_input("Full Name", value="My Custom Profile")
-        c_salary       = st.number_input("Monthly Salary ($)", min_value=0.0, value=5000.0, step=100.0)
-        c_expenses     = st.number_input("Monthly Expenses ($)", min_value=0.0, value=2500.0, step=100.0)
-        c_savings      = st.number_input("Savings Balance ($)", min_value=0.0, value=8000.0, step=500.0)
-        c_cc_debt      = st.number_input("Credit Card Debt ($)", min_value=0.0, value=3000.0, step=500.0)
-        c_cc_rate      = st.slider("Credit Card APR", 0.05, 0.35, 0.20, 0.01, format="%.0f%%",
-                                   help="Annual interest rate on credit card")
-        c_risk         = st.selectbox("Risk Profile", ["conservative", "moderate", "aggressive"])
-        c_goal_name    = st.text_input("Primary Goal Name", value="emergency_fund")
-        c_goal_target  = st.number_input("Goal Target Amount ($)", min_value=0.0, value=15000.0, step=500.0)
-        c_goal_date    = st.date_input("Goal Deadline", value=date(2027, 12, 31))
 
-        profile = UserProfile(
-            name           = c_name,
-            income         = {"salary": c_salary},
-            expenses       = {"living": c_expenses},
-            assets         = {"savings": c_savings},
-            liabilities    = {"credit_card": c_cc_debt},
-            interest_rates = {"credit_card": c_cc_rate},
-            expected_returns = {"savings": 0.04},
-            goals          = {c_goal_name: Goal(
-                                target_amount=c_goal_target,
-                                deadline=c_goal_date,
-                              )},
-            risk_constraint = c_risk,
-        )
-        if st.button("Save to Private DB"):
-            save_user_profile(profile)
-            st.success(f"Saved '{profile.name}' to local database!")
+# ══════════════════════════════════════════════════════════════════════════════
+# NETFLIX-STYLE "WHO'S WATCHING?" PROFILE CHOOSER
+# ══════════════════════════════════════════════════════════════════════════════
+auth_acc = st.session_state.get("authenticated_account", {"id": 0, "username": "Guest Demo User"})
+owner_id = auth_acc.get("id", 0)
+
+if st.session_state.get("active_custom_profile") is None:
+    st.markdown("""
+    <div style="text-align: center; padding: 60px 0 30px;">
+      <div class="eyebrow">NETFLIX-STYLE MULTI-PROFILE CHOOSER</div>
+      <h1 class="display-heading" style="font-size: 56px !important;">🍿 Who's Managing Finance?</h1>
+      <p class="p" style="margin: 0 auto;">Select a profile or add a new profile protected with a security PIN.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    db_profiles = list_account_profiles(owner_id) if owner_id > 0 else []
+
+    # Display profile grid
+    cols = st.columns(max(len(db_profiles) + 2, 4))
+    
+    # 1. Preset Persona Cards if no user profiles exist yet
+    idx = 0
+    for p_name in ["Persona A - Debt Heavyweight", "Aarav - Aggressive Saver"]:
+        with cols[idx]:
+            p_obj = get_user_profile(p_name)
+            if p_obj:
+                st.markdown(f"""
+                <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(0, 243, 255, 0.3); border-radius: 20px; padding: 24px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+                  <div style="font-size: 54px; margin-bottom: 10px;">{p_obj.avatar_icon or '🤵'}</div>
+                  <h3 style="color: #f8fafc; font-size: 18px; margin: 0 0 6px;">{p_obj.name}</h3>
+                  <div style="color: #94a3b8; font-size: 13px;">🔓 Demo Profile</div>
+                </div>
+                """, unsafe_allow_html=True)
+                if st.button(f"Manage as {p_obj.name.split()[0]}", key=f"select_preset_{idx}", use_container_width=True):
+                    st.session_state["active_custom_profile"] = p_obj
+                    st.session_state["selected_persona_name"] = p_obj.name
+                    st.rerun()
+        idx += 1
+
+    # 2. Saved User Account Profiles
+    for db_p in db_profiles:
+        with cols[idx % len(cols)]:
+            p_obj = get_account_profile(db_p.id, owner_id)
+            if p_obj:
+                lock_status = "🔒 PIN Protected" if p_obj.pin_code else "🔓 Open Access"
+                st.markdown(f"""
+                <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(0, 243, 255, 0.4); border-radius: 20px; padding: 24px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+                  <div style="font-size: 54px; margin-bottom: 10px;">{p_obj.avatar_icon or '🤵'}</div>
+                  <h3 style="color: #f8fafc; font-size: 18px; margin: 0 0 6px;">{p_obj.name}</h3>
+                  <div style="color: #00f3ff; font-size: 13px;">{lock_status}</div>
+                </div>
+                """, unsafe_allow_html=True)
+                if st.button(f"Activate {p_obj.name}", key=f"select_user_p_{db_p.id}", use_container_width=True):
+                    if p_obj.pin_code:
+                        pin_verification_dialog(p_obj)
+                    else:
+                        st.session_state["active_custom_profile"] = p_obj
+                        st.session_state["selected_persona_name"] = p_obj.name
+                        st.rerun()
+        idx += 1
+
+    # 3. Add New Profile Card
+    with cols[idx % len(cols)]:
+        st.markdown("""
+        <div style="background: rgba(15, 23, 42, 0.4); border: 2px dashed rgba(0, 243, 255, 0.4); border-radius: 20px; padding: 24px; text-align: center;">
+          <div style="font-size: 54px; margin-bottom: 10px; color: #00f3ff;">➕</div>
+          <h3 style="color: #00f3ff; font-size: 18px; margin: 0 0 6px;">Add Profile</h3>
+          <div style="color: #94a3b8; font-size: 13px;">Create New Plan</div>
+        </div>
+        """, unsafe_allow_html=True)
+        if st.button("➕ Create Profile", key="btn_add_profile_card", use_container_width=True):
+            profile_popup_dialog()
+
+    st.stop()
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# SIDEBAR — ACTIVE PROFILE BANNER & SWITCHER
+# ══════════════════════════════════════════════════════════════════════════════
+profile: Optional[UserProfile] = st.session_state.get("active_custom_profile")
+
+with st.sidebar:
+    st.markdown(f"👤 Account: **{auth_acc['username']}**")
+    if st.button("🚪 Sign Out Account", use_container_width=True):
+        st.session_state["authenticated_account"] = None
+        st.session_state["active_custom_profile"] = None
+        st.rerun()
+
+    st.divider()
+    if profile:
+        st.markdown("### Active Profile")
+        st.markdown(f"## {profile.avatar_icon or '🤵'} {profile.name}")
+        st.caption(f"Currency: {profile.currency} • Risk: {profile.risk_constraint.title()}")
+
+    if st.button("🍿 Switch Profile (Who's Watching?)", type="primary", use_container_width=True):
+        st.session_state["active_custom_profile"] = None
+        st.rerun()
+
+    if st.button("➕ Create New Profile", use_container_width=True):
+        profile_popup_dialog()
 
 
     st.divider()
@@ -213,52 +345,54 @@ with st.sidebar:
 # ════════════════════════════════════════════════════════════════
 # DYNAMIC PROFILE MUTATION & RUN ENGINE
 # ════════════════════════════════════════════════════════════════
-active_user = profile.model_copy(deep=True)
+if profile is None:
+    st.stop()
 
-if sim_income_cut and income_cut_pct > 0:
-    for k in active_user.income:
-        active_user.income[k] = round(active_user.income[k] * (1.0 - (income_cut_pct / 100.0)), 2)
+if profile is not None:
+    active_user = profile.model_copy(deep=True)
 
-if sim_rate_surge and rate_surge_pct > 0:
-    for d in active_user.interest_rates:
-        active_user.interest_rates[d] = round(active_user.interest_rates[d] + (rate_surge_pct / 100.0), 4)
+    if sim_income_cut and income_cut_pct > 0:
+        for k in active_user.income:
+            active_user.income[k] = round(active_user.income[k] * (1.0 - (income_cut_pct / 100.0)), 2)
 
-if sim_new_goal:
-    active_user.goals["CGPSC_Mains_Prep"] = Goal(target_amount=2500.0, deadline=date(2026, 6, 1))
+    if sim_rate_surge and rate_surge_pct > 0:
+        for d in active_user.interest_rates:
+            active_user.interest_rates[d] = round(active_user.interest_rates[d] + (rate_surge_pct / 100.0), 4)
 
-adv_result  = optimize_full_profile(active_user, unexpected_expense=unexp_amount)
-result      = run_optimization(active_user, unexpected_expense=unexp_amount)
-proj_series = calculate_projection_series(active_user, result, months=projection_months)
-per_asset   = calculate_per_asset_projections(active_user, result, months=projection_months)
+    if sim_new_goal:
+        active_user.goals["CGPSC_Mains_Prep"] = Goal(target_amount=2500.0, deadline=date(2026, 6, 1))
 
+    adv_result  = optimize_full_profile(active_user, unexpected_expense=unexp_amount)
+    result      = run_optimization(active_user, unexpected_expense=unexp_amount)
+    proj_series = calculate_projection_series(active_user, result, months=projection_months)
+    per_asset   = calculate_per_asset_projections(active_user, result, months=projection_months)
 
-# ════════════════════════════════════════════════════════════════
-# HERO — now using editorial component
-# ════════════════════════════════════════════════════════════════
-# Render editorial hero using the new UI component. Returns True if the fallback Streamlit button is pressed.
-hero_clicked = render_hero(
-    eyebrow="Optimise • Project • Protect",
-    headline=f"Design your financial future with calm conviction.",
-    subhead=f"A mathematical optimizer that balances growth, liquidity and risk — treated like a crafted editorial plan.",
-    cta_text="Run My Plan",
-    image_url="data/hero_placeholder.svg",
-)
+    # ════════════════════════════════════════════════════════════════
+    # HERO — now using editorial component
+    # ════════════════════════════════════════════════════════════════
+    hero_clicked = render_hero(
+        eyebrow="Optimise • Project • Protect",
+        headline=f"Design your financial future with calm conviction.",
+        subhead=f"A mathematical optimizer that balances growth, liquidity and risk — treated like a crafted editorial plan.",
+        cta_text="Run My Plan",
+        image_url="data/hero_placeholder.svg",
+    )
 
-# 01 — AI DATA FLOW Neural Network Particle Animation
-render_ai_data_flow(insight_text=f"Optimal Strategy Generated for {active_user.name} • Score: {result.financial_health_score}/100")
+    # 01 — AI DATA FLOW Neural Network Particle Animation
+    render_ai_data_flow(insight_text=f"Optimal Strategy Generated for {active_user.name} • Score: {result.financial_health_score}/100")
 
-# Render glass cards (they include the `reveal` class for scroll-reveal)
-render_glass_cards(
-    snapshot_text=f"Monthly surplus: ${result.monthly_surplus:,.0f} • Savings rate: {result.savings_rate_pct}%",
-    projection_text=f"Net worth in {projection_months}M: ${calculate_projected_wealth(active_user, result, months=projection_months):,.0f}",
-    height=320,
-)
+    # Render glass cards (they include the `reveal` class for scroll-reveal)
+    render_glass_cards(
+        snapshot_text=f"Monthly surplus: ${result.monthly_surplus:,.0f} • Savings rate: {result.savings_rate_pct}%",
+        projection_text=f"Net worth in {projection_months}M: ${calculate_projected_wealth(active_user, result, months=projection_months):,.0f}",
+        height=320,
+    )
 
-col_h1, col_h2 = st.columns([3, 1])
-with col_h1:
-    st.caption("⚡ 5-Branch LP Engine: Solving for Savings, Investments, Debts, Emergency Reserves & Goals")
-with col_h2:
-    if st.button("👤 Register New User Profile (Pop-up)", type="primary", use_container_width=True):
-        profile_popup_dialog()
+    col_h1, col_h2 = st.columns([3, 1])
+    with col_h1:
+        st.caption("⚡ 5-Branch LP Engine: Solving for Savings, Investments, Debts, Emergency Reserves & Goals")
+    with col_h2:
+        if st.button("👤 Register New User Profile (Pop-up)", type="primary", use_container_width=True):
+            profile_popup_dialog()
 
 # (rest of file unchanged — tabs, charts, export, etc.)

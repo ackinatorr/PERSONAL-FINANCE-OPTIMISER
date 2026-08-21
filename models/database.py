@@ -33,3 +33,5 @@ class UserProfileDB(SQLModel, table=True):
     expected_returns: Dict[str, float] = Field(default_factory=dict, sa_type=JSON)
     
     risk_constraint: str = Field(default="moderate")
+    pin_code: Optional[str] = Field(default=None)
+    avatar_icon: Optional[str] = Field(default="🤵")

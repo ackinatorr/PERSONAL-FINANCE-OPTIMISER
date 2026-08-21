@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Dict
+from typing import Dict, Optional
 from datetime import date
 
 class Goal(BaseModel):
@@ -21,3 +21,5 @@ class UserProfile(BaseModel):
     
     goals: Dict[str, Goal]
     risk_constraint: str           # "conservative", "moderate", or "aggressive"
+    pin_code: Optional[str] = None
+    avatar_icon: Optional[str] = "🤵"
