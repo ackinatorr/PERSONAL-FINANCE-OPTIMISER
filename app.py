@@ -27,7 +27,7 @@ warnings.filterwarnings("ignore")
 from models.profile import UserProfile, Goal
 from models.engine import OptimizationResult
 from utils.db_manager import init_db, seed_db_from_json, get_user_profile, save_user_profile
-from utils.optimizer import run_optimization
+from utils.optimizer import run_optimization, optimize_full_profile
 from models.projection import (
     calculate_projected_wealth,
     calculate_projection_series,
@@ -39,6 +39,7 @@ from utils.scenarios import (
     simulate_expense_shock,
     run_all_scenarios,
 )
+from utils.pdf_generator import generate_allocation_pdf
 
 # ── Page Config ───────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -253,19 +254,6 @@ k4.metric("Debt-to-Income",       f"{result.debt_to_income_ratio}%",
 k5.metric("Savings Rate",         f"{result.savings_rate_pct}%",
           delta=f"{'Above' if result.savings_rate_pct >= 20 else 'Below'} 20% target",
           delta_color="normal" if result.savings_rate_pct >= 20 else "inverse")
-
-from utils.pdf_generator import generate_pdf_report, generate_allocation_pdf
-
-# PDF Export Action
-pdf_temp_path = generate_allocation_pdf(adv_result)
-with open(pdf_temp_path, "rb") as f_pdf:
-    st.download_button(
-        label="📄 Download 5-Branch PDF Optimization Report",
-        data=f_pdf,
-        file_name=f"Optimization_Report_{active_user.name.replace(' ', '_')}.pdf",
-        mime="application/pdf",
-        use_container_width=True,
-    )
 
 st.divider()
 
@@ -511,3 +499,24 @@ if result.alerts:
     st.markdown("#### ⚡ AI Alerts & Insights")
     for alert in result.alerts:
         st.markdown(f'<div class="alert-box">{alert}</div>', unsafe_allow_html=True)
+
+
+# --- EXPORT SECTION ---
+st.markdown("---")
+st.subheader("📄 Export Financial Plan")
+st.write("Generate a structured PDF document of this optimized allocation.")
+
+# Generate PDF only when the user is ready
+if st.button("Prepare PDF Report"):
+    with st.spinner("Generating document..."):
+        pdf_path = generate_allocation_pdf(adv_result)
+        
+        with open(pdf_path, "rb") as pdf_file:
+            pdf_bytes = pdf_file.read()
+            
+        st.download_button(
+            label="Download Plan",
+            data=pdf_bytes,
+            file_name=f"{active_user.name.replace(' ', '_')}_optimized_plan.pdf",
+            mime="application/pdf"
+        )
