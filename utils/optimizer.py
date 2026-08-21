@@ -171,6 +171,9 @@ def optimize_full_profile(user: UserProfile, unexpected_expense: float = 0.0) ->
         status="Optimal - Wealth Maximized"
     )
 
+# Alias for algorithm compatibility
+optimize_portfolio = optimize_full_profile
+
 
 def run_optimization(profile: UserProfile, unexpected_expense: float = 0.0) -> OptimizationResult:
     """
