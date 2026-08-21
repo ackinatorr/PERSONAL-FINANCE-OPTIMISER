@@ -100,13 +100,10 @@ def stage_lp_engine(profiles: List[UserProfile]) -> List[OptimizationResult]:
         [C3]  y_j  <=  L_j                 (cannot overpay debt)
         [C4]  x_i  >=  0                   (non-negative investment)
     """
-    print("[STAGE 2] Linear Programming Optimization Engine")
+    print("[STAGE 2] 5-Branch Linear Programming Optimization Engine")
     print("-" * 50)
-    print("  Model : Maximize Z = sum(x_i * r_i) + sum(y_j * c_j)")
-    print("  [C1]    sum(x_i) + sum(y_j) <= S  (surplus budget)")
-    print("  [C2]    y_j >= 0.02 * L_j         (min debt payment)")
-    print("  [C3]    y_j <= L_j                (no overpayment)")
-    print("  [C4]    x_i >= 0                  (non-negative)")
+    print("  Model : Maximize Z = sum(x_i * r_i) + sum(y_j * c_j) + sum(g_k * 1.2) + s_m*0.01 + e*0.005")
+    print("  Branches: Savings, Investments, Debt Repayment, Emergency Reserves, Long-Term Goals")
     print()
 
     results = run_all(profiles)
@@ -115,9 +112,8 @@ def stage_lp_engine(profiles: List[UserProfile]) -> List[OptimizationResult]:
         S = res.monthly_surplus
         print(f"  >> {res.name if hasattr(res, 'name') else res.user_name}")
         print(f"     Surplus (S)          : ${res.monthly_surplus:>10,.2f}")
-        print(f"     Emergency Reserve    : ${res.emergency_fund_contribution:>10,.2f} /mo")
-        print(f"     Debt Allocations     : {res.debt_allocations}")
-        print(f"     Asset Allocations    : {res.asset_allocations}")
+        print(f"     Status               : {res.status}")
+        print(f"     5-Branch Allocations : {res.allocations}")
         print(f"     Net Worth in 12M     : ${res.net_worth_projection_12m:>10,.2f}")
         print(f"     Financial Health     : {res.financial_health_score}/100")
         if res.goal_progress_pct is not None:

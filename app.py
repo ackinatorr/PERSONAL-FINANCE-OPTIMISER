@@ -18,8 +18,10 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from datetime import date, datetime
+from datetime import date
 from typing import Optional
+import warnings
+warnings.filterwarnings("ignore")
 
 # ── Internal modules ─────────────────────────────────────────────────────────
 from models.profile import UserProfile, Goal
@@ -106,9 +108,13 @@ st.markdown("""
 @st.cache_resource(show_spinner="Initialising private database...")
 def setup_environment():
     """Idempotent: creates tables and seeds DB from JSON if empty."""
-    init_db()
-    seed_db_from_json("data/mock_personas.json")
-    return True
+    try:
+        init_db()
+        seed_db_from_json("data/mock_personas.json")
+        return True
+    except Exception as e:
+        st.error(f"DB init failed: {e}")
+        return False
 
 setup_environment()
 
@@ -180,17 +186,13 @@ with st.sidebar:
 # ══════════════════════════════════════════════════════════════════════════════
 # RUN LP ENGINE + PROJECTION
 # ══════════════════════════════════════════════════════════════════════════════
-@st.cache_data(
-    show_spinner="Running LP optimization...",
-    hash_funcs={UserProfile: lambda p: p.model_dump_json()},
-)
-def run_engine(profile: UserProfile, months: int) -> OptimizationResult:
+def run_engine(profile: UserProfile) -> OptimizationResult:
     return run_optimization(profile)
 
 
-result = run_engine(profile, projection_months)
-proj_series   = calculate_projection_series(profile, result, months=projection_months)
-per_asset     = calculate_per_asset_projections(profile, result, months=projection_months)
+result      = run_engine(profile)
+proj_series = calculate_projection_series(profile, result, months=projection_months)
+per_asset   = calculate_per_asset_projections(profile, result, months=projection_months)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -239,22 +241,38 @@ tab1, tab2, tab3, tab4 = st.tabs([
 with tab1:
     col_a, col_b = st.columns(2)
 
-    # Monthly Allocation Breakdown
+    # 5-Branch Monthly Allocation Breakdown
     with col_a:
         alloc_data = []
-        if result.emergency_fund_contribution > 0:
-            alloc_data.append({"Category": "Emergency Reserve", "Amount": result.emergency_fund_contribution})
-        for asset, amt in result.asset_allocations.items():
-            if amt > 0:
-                alloc_data.append({"Category": f"Invest: {asset}", "Amount": amt})
-        for debt, amt in result.debt_allocations.items():
-            alloc_data.append({"Category": f"Debt: {debt}", "Amount": amt})
+        if result.allocations:
+            # 1. Emergency
+            for item, amt in result.allocations.get("emergency", {}).items():
+                if amt > 0: alloc_data.append({"Category": f"🛡️ Emergency: {item}", "Amount": amt})
+            # 2. Savings
+            for item, amt in result.allocations.get("savings", {}).items():
+                if amt > 0: alloc_data.append({"Category": f"🏦 Savings: {item}", "Amount": amt})
+            # 3. Investments
+            for item, amt in result.allocations.get("investments", {}).items():
+                if amt > 0: alloc_data.append({"Category": f"📈 Invest: {item}", "Amount": amt})
+            # 4. Debts
+            for item, amt in result.allocations.get("debts", {}).items():
+                if amt > 0: alloc_data.append({"Category": f"💳 Debt: {item}", "Amount": amt})
+            # 5. Goals
+            for item, amt in result.allocations.get("goals", {}).items():
+                if amt > 0: alloc_data.append({"Category": f"🎯 Goal: {item}", "Amount": amt})
+        else:
+            if result.emergency_fund_contribution > 0:
+                alloc_data.append({"Category": "🛡️ Emergency Reserve", "Amount": result.emergency_fund_contribution})
+            for asset, amt in result.asset_allocations.items():
+                if amt > 0: alloc_data.append({"Category": f"📈 Invest: {asset}", "Amount": amt})
+            for debt, amt in result.debt_allocations.items():
+                if amt > 0: alloc_data.append({"Category": f"💳 Debt: {debt}", "Amount": amt})
 
         if alloc_data:
             df_alloc = pd.DataFrame(alloc_data)
             fig_alloc = px.pie(
                 df_alloc, values="Amount", names="Category",
-                title="Monthly Surplus Allocation",
+                title="5-Branch Monthly Surplus Allocation",
                 color_discrete_sequence=px.colors.qualitative.Vivid,
                 hole=0.45,
             )
