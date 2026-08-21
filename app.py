@@ -152,58 +152,74 @@ def pin_verification_dialog(profile_target: UserProfile):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# INITIAL LOGIN SECURITY CHECK
+# INITIAL LOGIN SECURITY CHECK — GOOGLE-STYLE AUTH PORTAL
 # ══════════════════════════════════════════════════════════════════════════════
 if st.session_state.get("authenticated_account") is None:
     st.markdown("""
-    <div style="text-align:center; padding: 40px 0;">
-      <h1 class="display-heading" style="font-size: 48px !important;">🔒 Personal Finance Optimiser</h1>
-      <p class="p" style="margin: 0 auto;">Sign in or create an account to access multi-profile portfolio optimization.</p>
+    <div style="max-width: 520px; margin: 40px auto 20px; background: #0d1017; border: 1px solid rgba(0, 243, 255, 0.35); border-radius: 28px; padding: 36px 32px; box-shadow: 0 20px 60px rgba(0,0,0,0.8), 0 0 30px rgba(0,243,255,0.12); text-align: center;">
+      <div style="display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; background: #121824; border-radius: 50%; border: 1px solid rgba(255,255,255,0.15); margin-bottom: 16px;">
+        <svg width="32" height="32" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+        </svg>
+      </div>
+      <h2 style="color: #f8fafc; font-size: 26px; font-weight: 700; margin: 0 0 6px;">Google Security Access</h2>
+      <p style="color: #cbd5e1; font-size: 14px; margin: 0 0 24px;">Sign in or create your account to unlock private multi-profile financial optimization.</p>
     </div>
     """, unsafe_allow_html=True)
-    
-    col_a, col_b = st.columns([1, 1])
-    with col_a:
-        st.markdown("### 🔑 Sign In to Existing Account")
-        username = st.text_input("Username", key="auth_signin_user")
-        password = st.text_input("Password", type="password", key="auth_signin_pass")
-        if st.button("Sign In to Account", type="primary", use_container_width=True):
-            if not username or not password:
-                st.error("Please enter both username and password.")
-            else:
-                account = authenticate_account(username, password)
-                if account:
-                    st.session_state["authenticated_account"] = {"id": account.id, "username": account.username}
-                    st.session_state["active_custom_profile"] = None
-                    st.success(f"Welcome back, {account.username}!")
-                    st.rerun()
-                else:
-                    st.error("Invalid username or password.")
 
-    with col_b:
-        st.markdown("### ✨ Create New Account")
-        reg_username = st.text_input("New Username", key="auth_reg_user")
-        reg_password = st.text_input("New Password (min 8 chars)", type="password", key="auth_reg_pass")
-        if st.button("Register & Start", type="primary", use_container_width=True):
-            if not reg_username or len(reg_password) < 8:
-                st.error("Username is required and password must be at least 8 characters.")
-            else:
-                try:
-                    account = create_account(reg_username, reg_password)
+    tab_signin, tab_register, tab_guest = st.tabs([
+        "🔑 Sign In to Account", "✨ Create New Account", "🚀 Guest Demo Mode"
+    ])
+
+    with tab_signin:
+        col_c1, col_c2, col_c3 = st.columns([1, 2, 1])
+        with col_c2:
+            username = st.text_input("Username", key="auth_signin_user", placeholder="enter your username")
+            password = st.text_input("Password", type="password", key="auth_signin_pass", placeholder="••••••••")
+            if st.button("Sign In with Credentials", type="primary", use_container_width=True):
+                if not username or not password:
+                    st.error("Please enter both username and password.")
+                else:
+                    account = authenticate_account(username, password)
                     if account:
                         st.session_state["authenticated_account"] = {"id": account.id, "username": account.username}
                         st.session_state["active_custom_profile"] = None
-                        st.success(f"Account '{account.username}' created!")
+                        st.success(f"Welcome back, {account.username}!")
                         st.rerun()
                     else:
-                        st.error("Username already taken.")
-                except Exception as e:
-                    st.error(f"Account creation error: {e}")
+                        st.error("Invalid username or password.")
 
-    st.markdown("---")
-    if st.button("🚀 Explore in Guest Demo Mode", use_container_width=True):
-        st.session_state["authenticated_account"] = {"id": 0, "username": "Guest Demo User"}
-        st.rerun()
+    with tab_register:
+        col_r1, col_r2, col_r3 = st.columns([1, 2, 1])
+        with col_r2:
+            reg_username = st.text_input("New Username", key="auth_reg_user", placeholder="choose a unique username")
+            reg_password = st.text_input("New Password (min 8 chars)", type="password", key="auth_reg_pass", placeholder="at least 8 characters")
+            if st.button("Create Account & Access Portfolio", type="primary", use_container_width=True):
+                if not reg_username or len(reg_password) < 8:
+                    st.error("Username is required and password must be at least 8 characters.")
+                else:
+                    try:
+                        account = create_account(reg_username, reg_password)
+                        if account:
+                            st.session_state["authenticated_account"] = {"id": account.id, "username": account.username}
+                            st.session_state["active_custom_profile"] = None
+                            st.success(f"Account '{account.username}' created successfully!")
+                            st.rerun()
+                        else:
+                            st.error("Username already taken. Please try another.")
+                    except Exception as e:
+                        st.error(f"Account creation error: {e}")
+
+    with tab_guest:
+        col_g1, col_g2, col_g3 = st.columns([1, 2, 1])
+        with col_g2:
+            st.info("Explore the LP Personal Finance Optimiser in Guest Mode.")
+            if st.button("🚀 Continue in Guest Mode", use_container_width=True):
+                st.session_state["authenticated_account"] = {"id": 0, "username": "Guest Demo User"}
+                st.rerun()
 
     st.stop()
 
@@ -367,16 +383,13 @@ if profile is not None:
     proj_series = calculate_projection_series(active_user, result, months=projection_months)
     per_asset   = calculate_per_asset_projections(active_user, result, months=projection_months)
 
-    # ════════════════════════════════════════════════════════════════
-    # HERO — now using editorial component
-    # ════════════════════════════════════════════════════════════════
-    hero_clicked = render_hero(
-        eyebrow="Optimise • Project • Protect",
-        headline=f"Design your financial future with calm conviction.",
-        subhead=f"A mathematical optimizer that balances growth, liquidity and risk — treated like a crafted editorial plan.",
-        cta_text="Run My Plan",
-        image_url="data/hero_placeholder.svg",
-    )
+    st.markdown(f"""
+    <div style="padding: 10px 0 20px;">
+      <div class="eyebrow">PERSONAL FINANCE OPTIMISER • ACTIVE PROFILE: {active_user.name.upper()}</div>
+      <h1 class="display-heading" style="font-size: 44px !important; margin-bottom: 8px !important;">Strategic Portfolio Intelligence</h1>
+      <p class="p" style="font-size: 16px !important; color: #cbd5e1 !important;">Linear Programming engine optimizing cash flow, high-rate debt clearance, growth investments, and goal deadlines.</p>
+    </div>
+    """, unsafe_allow_html=True)
 
     # 01 — AI DATA FLOW Neural Network Particle Animation
     render_ai_data_flow(insight_text=f"Optimal Strategy Generated for {active_user.name} • Score: {result.financial_health_score}/100")
