@@ -13,7 +13,10 @@ import plotly.graph_objects as go
 from datetime import datetime, timedelta
 
 
-def render_market_radar():
+from utils.currency import format_currency, currency_symbol
+
+
+def render_market_radar(currency: str = "USD"):
     """Renders the Real-Time Investment Radar section containing Live Stock Trends
     and Fixed Income (PPF, FDs, SGB, NPS) comparisons.
     """

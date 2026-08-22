@@ -330,6 +330,24 @@ with st.sidebar:
     if st.button("➕ Create New Profile", use_container_width=True):
         profile_popup_dialog()
 
+    st.divider()
+    st.markdown("### 🌐 Currency Representation")
+    current_curr = profile.currency if profile else "USD"
+    selected_curr_radio = st.radio(
+        "Display Currency",
+        options=["USD ($)", "INR (₹)"],
+        index=0 if current_curr == "USD" else 1,
+        horizontal=True,
+        key="sidebar_currency_representation"
+    )
+    new_curr_code = "USD" if "USD" in selected_curr_radio else "INR"
+    if profile and profile.currency != new_curr_code:
+        profile.currency = new_curr_code
+        if profile.id and st.session_state.get("authenticated_account"):
+            from utils.db_manager import update_user_profile
+            update_user_profile(st.session_state["authenticated_account"]["id"], profile)
+        st.session_state["active_custom_profile"] = profile
+        st.rerun()
 
     st.divider()
     st.markdown("### Dynamic Challenges")
@@ -411,8 +429,8 @@ if profile is not None:
 
     # Render glass cards (they include the `reveal` class for scroll-reveal)
     render_glass_cards(
-        snapshot_text=f"Monthly surplus: ${result.monthly_surplus:,.0f} • Savings rate: {result.savings_rate_pct}%",
-        projection_text=f"Net worth in {projection_months}M: ${calculate_projected_wealth(active_user, result, months=projection_months):,.0f}",
+        snapshot_text=f"Monthly surplus: {format_currency(result.monthly_surplus, active_user.currency)} • Savings rate: {result.savings_rate_pct}%",
+        projection_text=f"Net worth in {projection_months}M: {format_currency(calculate_projected_wealth(active_user, result, months=projection_months), active_user.currency)}",
         height=320,
     )
 
@@ -420,9 +438,9 @@ if profile is not None:
     k1, k2, k3, k4, k5 = st.columns(5)
     health_status = "Excellent" if result.financial_health_score >= 70 else ("Good" if result.financial_health_score >= 40 else "Fair")
 
-    k1.metric("Monthly Surplus",      f"${result.monthly_surplus:,.0f}")
+    k1.metric("Monthly Surplus",      format_currency(result.monthly_surplus, active_user.currency))
     k2.metric("Financial Health",     f"{health_status} ({result.financial_health_score}/100)")
-    k3.metric(f"Net Worth ({projection_months}M)", f"${calculate_projected_wealth(active_user, result, months=projection_months):,.0f}")
+    k3.metric(f"Net Worth ({projection_months}M)", format_currency(calculate_projected_wealth(active_user, result, months=projection_months), active_user.currency))
     k4.metric("Debt-to-Income",       f"{result.debt_to_income_ratio}%",
               delta=f"{'Below' if result.debt_to_income_ratio <= 36 else 'Above'} safe 36%",
               delta_color="normal" if result.debt_to_income_ratio <= 36 else "inverse")
@@ -433,7 +451,7 @@ if profile is not None:
     st.divider()
 
     # REAL-TIME MARKET RADAR & ASSET YIELD GRAPHS
-    render_market_radar()
+    render_market_radar(currency=active_user.currency)
 
     st.divider()
 
@@ -511,13 +529,14 @@ if profile is not None:
 
         # Per-Asset Breakdown Table
         st.markdown("#### Per-Asset Projected Balances")
+        c_sym = currency_symbol(active_user.currency)
         asset_rows = [
             {
                 "Asset": a,
-                "Current Balance ($)": active_user.assets.get(a, 0.0),
+                f"Current Balance ({c_sym})": format_currency(active_user.assets.get(a, 0.0), active_user.currency),
                 "Expected Return (% p.a.)": f"{active_user.expected_returns.get(a, 0)*100:.1f}%",
-                "Monthly Allocation ($)": result.asset_allocations.get(a, 0.0),
-                f"Projected Balance at {projection_months}M ($)": v,
+                f"Monthly Allocation ({c_sym})": format_currency(result.asset_allocations.get(a, 0.0), active_user.currency),
+                f"Projected Balance at {projection_months}M ({c_sym})": format_currency(v, active_user.currency),
             }
             for a, v in per_asset.items()
         ]
@@ -527,11 +546,11 @@ if profile is not None:
     # ─── TAB 2: Projections ──────────────────────────────────────────────────────
     with tab2:
         df_proj = pd.DataFrame([
-            {"Month": m, "Net Worth ($)": nw}
+            {"Month": m, f"Net Worth ({c_sym})": nw}
             for m, nw in proj_series.items()
         ])
         fig_proj = px.line(
-            df_proj, x="Month", y="Net Worth ($)",
+            df_proj, x="Month", y=f"Net Worth ({c_sym})",
             title=f"TVM Net Worth Trajectory — {projection_months} Months",
             markers=True, line_shape="spline",
             color_discrete_sequence=["#00f3ff"],
@@ -548,7 +567,7 @@ if profile is not None:
             font=dict(color="#f1f5f9", family="Manrope"),
             xaxis=dict(tickmode="linear", dtick=1 if projection_months <= 12 else 3, gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
             yaxis=dict(gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
-            yaxis_tickprefix="$",
+            yaxis_tickprefix=c_sym,
         )
         st.plotly_chart(fig_proj, use_container_width=True)
 
@@ -557,7 +576,7 @@ if profile is not None:
             primary_goal_name = list(active_user.goals.keys())[0]
             primary_goal      = list(active_user.goals.values())[0]
             pct = result.goal_progress_pct or 0.0
-            st.progress(min(pct / 100, 1.0), text=f"**{primary_goal_name}** — ${primary_goal.target_amount:,.0f} by {primary_goal.deadline} — {pct}% on track")
+            st.progress(min(pct / 100, 1.0), text=f"**{primary_goal_name}** — {format_currency(primary_goal.target_amount, active_user.currency)} by {primary_goal.deadline} — {pct}% on track")
 
     # ─── TAB 3: Scenario Stress Tests ─────────────────────────────────────────────
     with tab3:
@@ -574,19 +593,19 @@ if profile is not None:
         _, drop_nw = simulate_income_drop(active_user, drop_pct=income_drop_pct / 100)
         _, shock_nw = simulate_expense_shock(active_user, shock_amount=expense_shock_amt)
 
-        sc_rows = [{"Scenario": "Base (Optimised)", "Net Worth 12M ($)": base_nw}]
+        sc_rows = [{"Scenario": "Base (Optimised)", f"Net Worth 12M ({c_sym})": base_nw}]
         if hi_debts:
-            sc_rows.append({"Scenario": f"Rate Hike +{rate_hike_pct}% on '{target_debt}'", "Net Worth 12M ($)": hike_nw})
-        sc_rows.append({"Scenario": f"Income Drop -{income_drop_pct}%", "Net Worth 12M ($)": drop_nw})
-        sc_rows.append({"Scenario": f"Expense Shock -${expense_shock_amt:,.0f}", "Net Worth 12M ($)": shock_nw})
+            sc_rows.append({"Scenario": f"Rate Hike +{rate_hike_pct}% on '{target_debt}'", f"Net Worth 12M ({c_sym})": hike_nw})
+        sc_rows.append({"Scenario": f"Income Drop -{income_drop_pct}%", f"Net Worth 12M ({c_sym})": drop_nw})
+        sc_rows.append({"Scenario": f"Expense Shock -{format_currency(expense_shock_amt, active_user.currency)}", f"Net Worth 12M ({c_sym})": shock_nw})
         df_sc = pd.DataFrame(sc_rows)
 
         colors = ["#00f3ff" if row["Scenario"] == "Base (Optimised)" else "#ff007f" for _, row in df_sc.iterrows()]
 
         fig_sc = px.bar(
-            df_sc, x="Scenario", y="Net Worth 12M ($)",
+            df_sc, x="Scenario", y=f"Net Worth 12M ({c_sym})",
             title="Scenario Impact: 1-Year Net Worth Comparison",
-            text=df_sc["Net Worth 12M ($)"].apply(lambda v: f"${v:,.0f}"),
+            text=df_sc[f"Net Worth 12M ({c_sym})"].apply(lambda v: format_currency(v, active_user.currency)),
             color="Scenario", color_discrete_sequence=colors,
         )
         fig_sc.update_traces(textposition="outside", textfont_size=11)
@@ -596,7 +615,7 @@ if profile is not None:
             showlegend=False,
             xaxis=dict(gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
             yaxis=dict(gridcolor="rgba(255,255,255,0.1)", tickfont=dict(color="#f1f5f9")),
-            yaxis_tickprefix="$",
+            yaxis_tickprefix=c_sym,
         )
         st.plotly_chart(fig_sc, use_container_width=True)
 
