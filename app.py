@@ -40,6 +40,7 @@ from utils.scenarios import (
 )
 from utils.pdf_generator import generate_allocation_pdf
 from utils.ai_data_flow import render_ai_data_flow
+from utils.currency import format_currency, currency_symbol
 
 # New UI theme, market radar & components
 from utils.ui_theme import apply_theme
