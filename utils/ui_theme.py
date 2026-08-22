@@ -78,27 +78,73 @@ p, span, div, caption, label, h1, h2, h3, h4, h5, h6 {
   margin-bottom: 6px !important;
 }
 
-/* Form Inputs styling */
+/* HUMAN-CRAFTED MICRO-ANIMATIONS & SMOOTH TRANSITIONS */
+@keyframes smoothFadeIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gentlePulse {
+  0% { box-shadow: 0 0 15px rgba(0, 243, 255, 0.15); }
+  50% { box-shadow: 0 0 25px rgba(0, 243, 255, 0.35); }
+  100% { box-shadow: 0 0 15px rgba(0, 243, 255, 0.15); }
+}
+
+/* Page & Container Fade-In */
+.main .block-container {
+  animation: smoothFadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Button Smooth Physics & Hover Lift */
+button, .stButton > button, div[data-testid="stFormSubmitButton"] > button {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.3px !important;
+}
+
+button:hover, .stButton > button:hover {
+  transform: translateY(-3px) scale(1.01) !important;
+  box-shadow: 0 8px 25px rgba(0, 243, 255, 0.3) !important;
+}
+
+button:active, .stButton > button:active {
+  transform: translateY(1px) scale(0.98) !important;
+}
+
+/* Form Inputs styling & Hover Glow */
 input, select, textarea, div[data-baseweb="input"], div[data-baseweb="select"] {
   background-color: #121824 !important;
   color: #ffffff !important;
-  border: 1.5px solid rgba(0, 243, 255, 0.4) !important;
-  border-radius: 10px !important;
+  border: 1.5px solid rgba(0, 243, 255, 0.35) !important;
+  border-radius: 12px !important;
   padding: 10px 14px !important;
   font-size: 15px !important;
+  transition: all 0.25s ease !important;
+}
+
+input:hover, select:hover, div[data-baseweb="input"]:hover {
+  border-color: #00f3ff !important;
+  box-shadow: 0 0 12px rgba(0, 243, 255, 0.2) !important;
 }
 
 input::placeholder {
   color: #94a3b8 !important;
 }
 
-/* Accessible Tab Headers */
+/* Accessible Tab Headers & Smooth Transitions */
 [data-baseweb="tab"] {
   color: #cbd5e1 !important;
   font-size: 16px !important;
   font-weight: 700 !important;
   padding: 14px 22px !important;
-  border-radius: 8px 8px 0 0 !important;
+  border-radius: 10px 10px 0 0 !important;
+  transition: all 0.25s ease !important;
+}
+
+[data-baseweb="tab"]:hover {
+  color: #00f3ff !important;
+  background: rgba(0, 243, 255, 0.04) !important;
 }
 
 [aria-selected="true"] {
@@ -115,10 +161,16 @@ input::placeholder {
   background: rgba(0, 243, 255, 0.12);
   border: 1px solid rgba(0, 243, 255, 0.4);
   color: #00f3ff !important;
-  padding: 4px 12px;
+  padding: 5px 14px;
   border-radius: 20px;
   font-size: 13px;
   font-weight: 600;
+  transition: all 0.25s ease;
+}
+
+.help-badge:hover {
+  transform: translateY(-2px);
+  background: rgba(0, 243, 255, 0.2);
 }
 
 /* Google-Style Auth Card Container */
@@ -126,11 +178,12 @@ input::placeholder {
   max-width: 500px;
   margin: 40px auto;
   background: #0d1017;
-  border: 1px solid rgba(0, 243, 255, 0.35);
+  border: 1.5px solid rgba(0, 243, 255, 0.35);
   border-radius: 28px;
   padding: 40px 36px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 30px rgba(0, 243, 255, 0.15);
   text-align: center;
+  animation: smoothFadeIn 0.5s ease-out forwards;
 }
 
 /* Reduced motion preference (WCAG 2.3.3) */
@@ -170,24 +223,27 @@ input::placeholder {
   border-right: 1.5px solid var(--border) !important;
 }
 
-/* Accessible Metric Cards */
+/* Accessible Metric Cards with Hover Lift & Soft Glow */
 [data-testid="stMetric"] {
   background: rgba(15, 23, 42, 0.95) !important;
   border: 1.5px solid var(--border) !important;
-  border-radius: 16px !important;
-  box-shadow: 0 0 20px rgba(0, 243, 255, 0.12) !important;
-  padding: 18px !important;
+  border-radius: 18px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
+  padding: 20px !important;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
+
+[data-testid="stMetric"]:hover {
+  transform: translateY(-4px) !important;
+  box-shadow: 0 14px 35px rgba(0, 243, 255, 0.25) !important;
+  border-color: #00f3ff !important;
+}
+
 [data-testid="stMetricValue"] {
   color: var(--accent) !important;
   font-family: var(--font-display) !important;
-  font-size: 30px !important;
-  font-weight: 700 !important;
-}
-[data-testid="stMetricLabel"] {
-  color: #ffffff !important;
-  font-size: 14px !important;
-  font-weight: 700 !important;
+  font-size: 32px !important;
+  font-weight: 800 !important;
 }
 </style>"""
     st.markdown(fonts_and_css, unsafe_allow_html=True)
